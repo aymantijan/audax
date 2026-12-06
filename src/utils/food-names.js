@@ -2,7 +2,10 @@
 // English names (saved meals refer to them), these let « riz », « poulet » or
 // « pain complet » find the right food. Most specific first: the first alias
 // contained in what was typed wins.
+import { MOROCCO_FOOD_NAMES_FR } from './morocco-foods.js';
+
 export const FOOD_NAMES_FR = [
+  ...MOROCCO_FOOD_NAMES_FR,
   ['blanc de poulet', 'Chicken breast'], ['escalope de poulet', 'Chicken breast'], ['cuisse de poulet', 'Chicken thigh'], ['poulet', 'Chicken breast'],
   ['saumon', 'Salmon'], ['thon', 'Tuna (canned)'], ['crevette', 'Shrimp'], ['cabillaud', 'Cod'], ['morue', 'Cod'], ['côte de porc', 'Pork chop'],
   ['agneau', 'Lamb'], ['mouton', 'Lamb'], ['lardon', 'Bacon'], ['bacon', 'Bacon'], ['jambon', 'Ham'],
@@ -34,7 +37,12 @@ export const FOOD_NAMES_FR = [
   ['sandwich', 'Sandwich (turkey)'], ['wok', 'Stir fry (chicken & veg)'], ['sauté de poulet', 'Stir fry (chicken & veg)'], ['taco', 'Taco'], ['burrito', 'Burrito'], ['sardine', 'Sardines (canned)'],
 ];
 
-const norm = (s) => String(s || '').trim().toLowerCase().replace(/’/g, "'");
+const norm = (s) => String(s || '')
+  .trim()
+  .toLowerCase()
+  .replace(/’/g, "'")
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '');
 
 // French (or any alias) → database name, or null.
 export function frenchToFood(name) {
@@ -42,7 +50,7 @@ export function frenchToFood(name) {
   if (!q) return null;
   const exact = FOOD_NAMES_FR.find(([fr]) => norm(fr) === q);
   if (exact) return exact[1];
-  const words = ` ${q.replace(/[^a-zà-ÿœ' -]/g, ' ')} `;
+  const words = ` ${q.replace(/[^a-z0-9œ' -]/g, ' ')} `;
   const inside = FOOD_NAMES_FR.find(([fr]) => words.includes(` ${norm(fr)} `) || words.includes(` ${norm(fr)}s `) || words.includes(` ${norm(fr)}x `));
   return inside ? inside[1] : null;
 }

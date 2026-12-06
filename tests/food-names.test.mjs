@@ -23,3 +23,32 @@ test('every French name points to a food that exists', async () => {
   const missing = [...new Set(FOOD_NAMES_FR.map(([, en]) => en))].filter((en) => !names.has(en));
   assert.deepEqual(missing, []);
 });
+
+test('Moroccan everyday foods resolve cleanly and FOOD_DB has no duplicates', async () => {
+  const { FOOD_DB } = await import('../src/utils/nutrition-db.js');
+  const names = FOOD_DB.map((f) => f.name);
+  assert.equal(new Set(names).size, names.length, 'no duplicate food names in FOOD_DB');
+
+  const queries = [
+    ['perly', 'Perly (Fromage frais)'],
+    ['jben', 'Jben (Fromage frais marocain)'],
+    ['msemen', 'Msemen (Crêpe feuilletée)'],
+    ['harira', 'Harira (Soupe marocaine)'],
+    ['bissara', 'Bissara (Soupe de fèves)'],
+    ['fromage rouge', 'Edam / Fromage rouge'],
+    ['vache qui rit', 'Fromage fondu (La Vache Qui Rit / Kiri)'],
+    ['amlou', 'Amlou (Amandes, argan & miel)'],
+    ['merlan', 'Merlan (Poisson blanc)'],
+    ['kefta', 'Kefta de bœuf'],
+    ['raib', 'Raib / Raibi (Lait fermenté)'],
+    ['tacos', 'Tacos marocain (Poulet)'],
+    ['dinde fumee', 'Dinde fumée (Charcuterie)'],
+    ['clementine', 'Clémentine / Mandarine'],
+  ];
+  for (const [q, expected] of queries) {
+    const found = lookupFood(q);
+    assert.ok(found, `expected food match for "${q}"`);
+    assert.equal(found.name, expected);
+    assert.ok(estimateMacros(q, 100, 'g').kcal > 0, `positive kcal for "${q}"`);
+  }
+});

@@ -3,6 +3,7 @@ import { Plus, Trash2, Salad, UtensilsCrossed, Search, ChevronDown } from 'lucid
 import { Card, Button, Field, Input, Select, Badge, EmptyState, Modal } from '../../../components/common/ui';
 import { useProgramStore } from '../../../store/programStore';
 import { FOOD_DB, estimateMacros } from '../../../utils/nutrition-db';
+import { frenchToFood } from '../../../utils/food-names';
 
 const TEMPLATE_TYPES = [
   { value: 'training', label: 'Jour d\'entraînement' },
@@ -20,11 +21,13 @@ function FoodSearch({ value, onSelect }) {
   const [highlightIdx, setHighlightIdx] = useState(0);
   const wrapperRef = useRef(null);
 
-  // Filter FOOD_DB by query
+  // Filter FOOD_DB by query (including French/Moroccan aliases)
   const results = useMemo(() => {
     if (!query || query.length < 1) return FOOD_DB.slice(0, 20);
     const q = query.toLowerCase();
-    return FOOD_DB.filter((f) => f.name.toLowerCase().includes(q)).slice(0, 15);
+    const aliasMatch = frenchToFood(query);
+    const list = FOOD_DB.filter((f) => f.name.toLowerCase().includes(q) || (aliasMatch && f.name === aliasMatch));
+    return list.slice(0, 15);
   }, [query]);
 
   // Close dropdown on outside click

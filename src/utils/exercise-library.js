@@ -11,6 +11,8 @@
 // do with barbell/dumbbell/cable/machine/bodyweight equipment. Expanded twice
 // (v1 ~110 entries, v2 ~250) at the user's request for a wider picker.
 
+import { EXTRA_STRENGTH_EXERCISES } from './exercise-library-extra.js';
+
 export const MUSCLE_GROUPS = [
   { value: 'chest', label: 'Chest' },
   { value: 'back', label: 'Back' },
@@ -47,9 +49,9 @@ const e = (name, muscleGroup, equipment, mechanic = 'isolation', secondaryMuscle
   aliases,  // alternate names matched in search (keeps the tracking id stable)
 });
 
-export const EXERCISE_LIBRARY = [
+const BASE_EXERCISE_LIBRARY = [
   // Chest
-  e('Barbell Bench Press', 'chest', 'barbell', 'compound', ['triceps', 'shoulders']),
+  e('Barbell Bench Press', 'chest', 'barbell', 'compound', ['triceps', 'shoulders'], ['Bench Press', 'Flat Bench']),
   e('Incline Barbell Bench Press', 'chest', 'barbell', 'compound', ['triceps', 'shoulders']),
   e('Decline Barbell Bench Press', 'chest', 'barbell', 'compound', ['triceps']),
   e('Dumbbell Bench Press', 'chest', 'dumbbell', 'compound', ['triceps', 'shoulders']),
@@ -82,7 +84,7 @@ export const EXERCISE_LIBRARY = [
   e('Neutral-Grip Pull-Up', 'back', 'bodyweight', 'compound', ['biceps']),
   e('Weighted Pull-Up', 'back', 'bodyweight', 'compound', ['biceps', 'forearms']),
   e('Chin-Up', 'back', 'bodyweight', 'compound', ['biceps']),
-  e('Lat Pulldown', 'back', 'cable', 'compound', ['biceps']),
+  e('Lat Pulldown', 'back', 'cable', 'compound', ['biceps'], ['Pulldown']),
   e('Wide-Grip Lat Pulldown', 'back', 'cable', 'compound', ['biceps']),
   e('Close-Grip Lat Pulldown', 'back', 'cable', 'compound', ['biceps']),
   e('Single-Arm Lat Pulldown', 'back', 'cable', 'compound', ['biceps']),
@@ -197,7 +199,7 @@ export const EXERCISE_LIBRARY = [
   e('Leg Press', 'quads', 'machine', 'compound', ['glutes']),
   e('Narrow-Stance Leg Press', 'quads', 'machine', 'compound', ['glutes']),
   e('Hack Squat', 'quads', 'machine', 'compound', ['glutes']),
-  e('Bulgarian Split Squat', 'quads', 'dumbbell', 'compound', ['glutes']),
+  e('Bulgarian Split Squat', 'quads', 'dumbbell', 'compound', ['glutes'], ['BSS']),
   e('Walking Lunge', 'quads', 'dumbbell', 'compound', ['glutes']),
   e('Reverse Lunge', 'quads', 'dumbbell', 'compound', ['glutes']),
   e('Curtsy Lunge', 'quads', 'dumbbell', 'compound', ['glutes']),
@@ -207,7 +209,7 @@ export const EXERCISE_LIBRARY = [
   e('Wall Sit', 'quads', 'bodyweight'),
 
   // Hamstrings
-  e('Romanian Deadlift', 'hamstrings', 'barbell', 'compound', ['glutes']),
+  e('Romanian Deadlift', 'hamstrings', 'barbell', 'compound', ['glutes'], ['RDL', 'Barbell RDL']),
   e('Single-Leg Romanian Deadlift', 'hamstrings', 'dumbbell', 'compound', ['glutes', 'core']),
   e('Stiff-Leg Deadlift', 'hamstrings', 'dumbbell', 'compound', ['glutes']),
   e('Lying Leg Curl', 'hamstrings', 'machine'),
@@ -301,6 +303,12 @@ export const EXERCISE_LIBRARY = [
   e('Cable Woodchop (Low-to-High)', 'core', 'cable', 'isolation', [], ['Low Cable Woodchop']),
   e('Standing Calf Raise (Smith)', 'calves', 'smith_machine', 'isolation', [], []),
   e('Cable Crunch (Kneeling)', 'core', 'cable', 'isolation', [], ['Kneeling Cable Crunch']),
+];
+
+const _coreIds = new Set(BASE_EXERCISE_LIBRARY.map((ex) => ex.id));
+export const EXERCISE_LIBRARY = [
+  ...BASE_EXERCISE_LIBRARY,
+  ...EXTRA_STRENGTH_EXERCISES.filter((ex) => !_coreIds.has(ex.id)),
 ];
 
 export const EXERCISE_BY_ID = Object.fromEntries(EXERCISE_LIBRARY.map((ex) => [ex.id, ex]));

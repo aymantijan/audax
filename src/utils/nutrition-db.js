@@ -1,4 +1,5 @@
 import { frenchToFood } from './food-names.js';
+import { MOROCCO_FOODS } from './morocco-foods.js';
 // A hardcoded food DB (macros per 100g) for quick meal logging without a
 // network call. Not a full USDA-scale database, but covers common whole-food
 // staples, produce, dairy, and processed items across categories so the
@@ -151,6 +152,9 @@ export const FOOD_DB = [
   { name: 'Khobz (Moroccan bread)', protein: 8.4, carbs: 50, fat: 1.4, kcal: 250, whole: true, servings: [{ label: 'loaf', grams: 250 }] },
   { name: 'Sardines (canned)', protein: 21, carbs: 0, fat: 11, kcal: 190, whole: true, servings: [{ label: 'can', grams: 106 }] },
   { name: 'Lben (Moroccan buttermilk)', protein: 3.1, carbs: 4.5, fat: 1.5, kcal: 45, whole: true, servings: [{ label: 'glass', grams: 250 }] },
+
+  // ── Everyday foods sold in Morocco (morocco-foods.js) ──
+  ...MOROCCO_FOODS,
 ];
 
 const norm = (s) => String(s || '').trim().toLowerCase();
