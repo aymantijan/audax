@@ -35,9 +35,11 @@ export const dailySlice = (set, get) => ({
           protein: est?.protein ?? 0,
           carbs: est?.carbs ?? 0,
           fat: est?.fat ?? 0,
+          fiber: est?.fiber ?? null,
           kcal: est?.kcal ?? 0,
           whole: est?.whole ?? null,
           matched: !!est,
+          brand: est?.brand || null,
           micros: est?.micros || null,
           barcode: est?.barcode || null,
           createdAt: Date.now(),
@@ -74,7 +76,11 @@ export const dailySlice = (set, get) => ({
               const k = amount / Number(n.amount);
               next.amount = amount;
               for (const f of ['protein', 'carbs', 'fat', 'kcal']) next[f] = Math.round((Number(n[f]) || 0) * k * 10) / 10;
+              if (n.fiber != null) next.fiber = Math.round((Number(n.fiber) || 0) * k * 10) / 10;
               if (n.grams) next.grams = Math.round(n.grams * k);
+              if (n.micros) {
+                next.micros = Object.fromEntries(Object.entries(n.micros).map(([key, mv]) => [key, { ...mv, value: Math.round((Number(mv.value) || 0) * k * 100) / 100 }]));
+              }
             } else if ('amount' in patch) next.amount = n.amount;
             return next;
           }),

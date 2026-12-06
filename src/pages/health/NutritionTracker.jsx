@@ -3,8 +3,9 @@ import { Trash2, Plus, ScanBarcode, Repeat, RefreshCw, Salad, AlertTriangle, Pen
 import { useHealthStore } from '../../store/healthStore';
 import { frequentFoods } from '../../utils/quick-entries';
 import { useAuthStore } from '../../store/authStore';
-import { FOOD_DB, getServingOptions, estimateMacros } from '../../utils/nutrition-db';
+import { FOOD_DB, getFoodVariants, getServingOptions, estimateMacros } from '../../utils/nutrition-db';
 import { getFoodMicros } from '../../utils/food-micronutrients';
+import FoodNutritionPreview from '../../components/health/FoodNutritionPreview';
 import { todayKey } from '../../utils/formatters';
 import { MICRONUTRIENT_LABELS, getMicronutrientRDA, convertMicroValue } from '../../utils/micronutrients';
 import { Card, Button, Field, Input, Select, ProgressBar, EmptyState, Badge, Wizard } from '../../components/common/ui';
@@ -65,6 +66,7 @@ export default function NutritionTracker({ pendingPrompt }) {
   const profileComplete = !!(user?.gender && user?.heightCm && user?.dobYear);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [name, setName] = useState('');
+  const [variant, setVariant] = useState('');
   const [amount, setAmount] = useState(100);
   const [unit, setUnit] = useState('g');
   const [templateName, setTemplateName] = useState('');
@@ -117,10 +119,16 @@ export default function NutritionTracker({ pendingPrompt }) {
   // Unit choices update as the food name changes — e.g. typing "egg" reveals
   // an "egg" option alongside the always-available "g", so 100g of guessing
   // isn't the only way to log a natural-serving food.
-  const servingOptions = useMemo(() => getServingOptions(name), [name]);
+  const variants = useMemo(() => getFoodVariants(name), [name]);
+  const servingOptions = useMemo(() => getServingOptions(name, variant || null), [name, variant]);
+  const liveEst = useMemo(
+    () => (name.trim() ? estimateMacros(name.trim(), amount, unit, variant || null) : null),
+    [name, amount, unit, variant]
+  );
 
   const changeName = (v) => {
     setName(v);
+    setVariant('');
     // Default to the food's natural serving when it has one (e.g. "egg" →
     // unit "egg", amount 1) rather than making the user guess grams — 'g' is
     // always still available in the dropdown if they'd rather use it.
@@ -134,11 +142,27 @@ export default function NutritionTracker({ pendingPrompt }) {
     }
   };
 
+  const changeVariant = (nextBrand) => {
+    setVariant(nextBrand);
+    const opts = getServingOptions(name, nextBrand || null);
+    if (!opts.some((o) => o.label === unit)) {
+      if (opts.length > 1) {
+        setUnit(opts[1].label);
+        setAmount(1);
+      } else {
+        setUnit('g');
+        setAmount(100);
+      }
+    }
+  };
+
   const submit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    logMeal(name.trim(), amount, unit, pendingPrompt?.id, logDate);
+    const est = variant ? estimateMacros(name.trim(), amount, unit, variant) : undefined;
+    logMeal(name.trim(), amount, unit, pendingPrompt?.id, logDate, undefined, est);
     setName('');
+    setVariant('');
     setAmount(100);
     setUnit('g');
   };
@@ -229,11 +253,24 @@ export default function NutritionTracker({ pendingPrompt }) {
         )}
         <form onSubmit={submit} className="flex flex-wrap gap-3 items-end">
           <Field label="Aliment">
-            <Input list="food-db" value={name} onChange={(e) => changeName(e.target.value)} placeholder="ex. riz, poulet, œuf, banane…" />
+            <Input list="food-db" value={name} onChange={(e) => changeName(e.target.value)} placeholder="ex. riz, poulet, flocons d’avoine, perly…" />
             <datalist id="food-db">
               {FOOD_DB.map((f) => <option key={f.name} value={f.name} />)}
             </datalist>
           </Field>
+          {variants.length > 0 && (
+            <Field label="Marque / Variante">
+              <Select
+                value={variant}
+                onChange={(e) => changeVariant(e.target.value)}
+                options={[
+                  { value: '', label: 'Générique (CIQUAL / USDA)' },
+                  ...variants.map((v) => ({ value: v.brand, label: v.brand })),
+                ]}
+                className="w-56"
+              />
+            </Field>
+          )}
           <Field label="Quantité">
             <Input type="number" min="0.1" step="any" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="w-24" />
           </Field>
@@ -245,6 +282,7 @@ export default function NutritionTracker({ pendingPrompt }) {
           </Field>
           <Button type="submit">Ajouter le repas</Button>
         </form>
+        <FoodNutritionPreview estimate={liveEst} rda={microRDA} />
       </Card>
 
       <BarcodeScanner open={scanOpen} onClose={() => setScanOpen(false)} onProduct={onScannedProduct} />
@@ -413,7 +451,7 @@ export default function NutritionTracker({ pendingPrompt }) {
               );
             })}
           </div>
-          <p className="text-xs text-mute mt-3">Basé sur les aliments scannés (code-barres) et les repas du plan nutritionnel loggés depuis "Plan nutritionnel actif" — un aliment tapé à la main dans Quick Log n'a pas de données vitamines/minéraux.</p>
+          <p className="text-xs text-mute mt-3">Estimation basée sur les tables CIQUAL / USDA, les variantes de marques et les produits scannés (OpenFoodFacts).</p>
         </Card>
       )}
 
@@ -446,7 +484,7 @@ export default function NutritionTracker({ pendingPrompt }) {
           <ul className="space-y-1.5">
             {dayEntries.map((en) => (
               <li key={en.id} className="flex items-center justify-between text-sm bg-surface border border-line rounded-lg px-3 py-2">
-                <span>{en.name} <span className="text-mute text-xs">({en.amount ?? en.grams}{en.unit && en.unit !== 'g' ? ` ${en.unit}${en.amount > 1 ? 's' : ''}` : 'g'}{en.unit && en.unit !== 'g' ? ` · ${en.grams}g` : ''})</span></span>
+                <span>{en.name} {en.brand && <Badge>{en.brand}</Badge>} <span className="text-mute text-xs">({en.amount ?? en.grams}{en.unit && en.unit !== 'g' ? ` ${en.unit}${en.amount > 1 ? 's' : ''}` : 'g'}{en.unit && en.unit !== 'g' ? ` · ${en.grams}g` : ''})</span></span>
                 <span className="flex items-center gap-3">
                   <span className="text-mute text-xs">{en.kcal} kcal · {en.protein}g P {!en.matched && '· non reconnu'}</span>
                   <button onClick={() => setEditingMeal(en)} aria-label={`Modifier ${en.name}`} className="ui-icon-btn inline-flex items-center justify-center text-mute hover:text-ink cursor-pointer"><Pencil size={13} /></button>

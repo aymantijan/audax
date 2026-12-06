@@ -52,3 +52,35 @@ test('Moroccan everyday foods resolve cleanly and FOOD_DB has no duplicates', as
     assert.ok(estimateMacros(q, 100, 'g').kcal > 0, `positive kcal for "${q}"`);
   }
 });
+
+test('100% of FOOD_DB has micronutrient profiles and brand variants resolve accurately', async () => {
+  const { FOOD_DB } = await import('../src/utils/nutrition-db.js');
+  const { getFoodMicros } = await import('../src/utils/food-micronutrients.js');
+  const { FOOD_BRAND_VARIANTS } = await import('../src/utils/food-brands.js');
+
+  const missingMicros = FOOD_DB.filter((f) => !getFoodMicros(f.name, 100)).map((f) => f.name);
+  assert.deepEqual(missingMicros, [], 'every FOOD_DB food must have micronutrient data');
+
+  const names = new Set(FOOD_DB.map((f) => f.name));
+  for (const [foodName, list] of Object.entries(FOOD_BRAND_VARIANTS)) {
+    assert.ok(names.has(foodName), `variant food exists in FOOD_DB: ${foodName}`);
+    assert.ok(list.length > 0, `non-empty variants for ${foodName}`);
+    for (const v of list) {
+      assert.ok(v.brand && v.brand.trim().length > 0, `brand name set for ${foodName}`);
+      assert.ok(v.kcal >= 0 && v.protein >= 0 && v.carbs >= 0 && v.fat >= 0, `valid macros for ${v.brand}`);
+    }
+  }
+
+  const quaker = estimateMacros('Oats (dry)', 100, 'g', 'Quaker Oats (Flocons d’avoine)');
+  const kolln = estimateMacros('Oats (dry)', 100, 'g', 'Kölln (Flocons d’avoine complets)');
+  assert.notEqual(quaker.protein, kolln.protein);
+  assert.equal(quaker.brand, 'Quaker Oats (Flocons d’avoine)');
+
+  const perly0 = estimateMacros('Perly (Fromage frais)', 1, 'pot', 'Perly Nature 0 % (Sans sucre)');
+  const perlySucre = estimateMacros('Perly (Fromage frais)', 1, 'pot', 'Perly Sucré (Classique)');
+  assert.ok(perly0.kcal < perlySucre.kcal);
+
+  assert.equal(estimateMacros('Whey protein (scoop, 30g)', 1, 'scoop').protein, 24);
+  assert.ok(estimateMacros('flocons d’avoine', 80, 'g').micros.magnesium.value > 0);
+  assert.ok(estimateMacros('msemen', 1, 'msemen').micros.iron.value > 0);
+});

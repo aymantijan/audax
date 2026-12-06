@@ -1,5 +1,7 @@
 import { frenchToFood } from './food-names.js';
 import { MOROCCO_FOODS } from './morocco-foods.js';
+import { FOOD_BRAND_VARIANTS } from './food-brands.js';
+import { getFoodFiber, getFoodMicros } from './food-micronutrients.js';
 // A hardcoded food DB (macros per 100g) for quick meal logging without a
 // network call. Not a full USDA-scale database, but covers common whole-food
 // staples, produce, dairy, and processed items across categories so the
@@ -30,7 +32,7 @@ export const FOOD_DB = [
   { name: 'Beef (lean)', protein: 26, carbs: 0, fat: 15, kcal: 250, whole: true, servings: [{ label: 'steak', grams: 170 }] },
   { name: 'Beef (ground, 90/10)', protein: 20, carbs: 0, fat: 10, kcal: 176, whole: true, servings: [{ label: 'portion', grams: 150 }] },
   { name: 'Turkey breast', protein: 29, carbs: 0, fat: 1, kcal: 135, whole: true },
-  { name: 'Whey protein (scoop, 30g)', protein: 24, carbs: 3, fat: 1.5, kcal: 120, whole: false, servings: [{ label: 'scoop', grams: 30 }] },
+  { name: 'Whey protein (scoop, 30g)', protein: 80, carbs: 10, fat: 5, kcal: 400, whole: false, servings: [{ label: 'scoop', grams: 30 }] },
   { name: 'Tofu', protein: 8, carbs: 1.9, fat: 4.8, kcal: 76, whole: true },
   { name: 'Tempeh', protein: 19, carbs: 9, fat: 11, kcal: 195, whole: true },
   { name: 'Edamame', protein: 11, carbs: 10, fat: 5, kcal: 121, whole: true },
@@ -218,35 +220,49 @@ export function lookupFood(name) {
   return merged;
 }
 
+// Brand variants available for a food (e.g. Quaker vs Kölln oats).
+export function getFoodVariants(foodName) {
+  const food = lookupFood(foodName);
+  return food ? (FOOD_BRAND_VARIANTS[food.name] || []) : [];
+}
+
 // Unit options for a food's quantity input — grams is always available;
-// any `servings` entries (e.g. "egg", "medium", "slice") come after.
-export function getServingOptions(foodName) {
+// any `servings` entries (from the chosen brand variant or the base food) come after.
+export function getServingOptions(foodName, variantBrand = null) {
   const food = lookupFood(foodName);
   const options = [{ label: 'g', grams: 1 }];
-  if (food?.servings) options.push(...food.servings);
+  const variant = variantBrand && food ? (FOOD_BRAND_VARIANTS[food.name] || []).find((v) => v.brand === variantBrand) : null;
+  const servings = variant?.servings || food?.servings;
+  if (servings) options.push(...servings);
   return options;
 }
 
-// Estimate macros for a logged meal. `unit` is either 'g' (amount = grams
-// directly) or a serving label from that food's `servings` list (amount =
-// how many of that unit, e.g. amount=2, unit='egg' → 2 eggs). Falls back to
-// treating an unrecognized unit as grams so a stale/renamed serving label on
-// an old entry never throws.
-export function estimateMacros(foodName, amount = 100, unit = 'g') {
+// Estimate macros + fiber + vitamins/minerals for a logged meal. `unit` is
+// either 'g' (amount = grams directly) or a serving label from `servings`.
+// Optional `variantBrand` picks a specific brand/preparation when one exists.
+export function estimateMacros(foodName, amount = 100, unit = 'g', variantBrand = null) {
   const food = lookupFood(foodName);
   if (!food) return null;
+  const variant = variantBrand ? (FOOD_BRAND_VARIANTS[food.name] || []).find((v) => v.brand === variantBrand) : null;
   const qty = Number(amount) || (unit === 'g' ? 100 : 1);
-  const serving = unit !== 'g' ? food.servings?.find((s) => s.label === unit) : null;
+  const servings = variant?.servings || food.servings;
+  const serving = unit !== 'g' ? servings?.find((s) => s.label === unit) : null;
   const grams = serving ? qty * serving.grams : qty;
   const factor = grams / 100;
+  const src = variant || food;
+  const fiberPer100 = variant?.fiber ?? food.fiber ?? getFoodFiber(food.name);
   return {
     matchedName: food.name,
+    brand: variant?.brand || null,
+    source: variant?.source || food.source || 'CIQUAL / USDA',
     whole: food.whole,
     grams: Math.round(grams * 10) / 10,
-    protein: Math.round(food.protein * factor * 10) / 10,
-    carbs: Math.round(food.carbs * factor * 10) / 10,
-    fat: Math.round(food.fat * factor * 10) / 10,
-    kcal: Math.round(food.kcal * factor),
+    protein: Math.round(src.protein * factor * 10) / 10,
+    carbs: Math.round(src.carbs * factor * 10) / 10,
+    fat: Math.round(src.fat * factor * 10) / 10,
+    fiber: fiberPer100 != null ? Math.round(fiberPer100 * factor * 10) / 10 : null,
+    kcal: Math.round(src.kcal * factor),
+    micros: getFoodMicros(food.name, grams, variant?.micros),
   };
 }
 
