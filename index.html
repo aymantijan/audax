@@ -1,11 +1,24 @@
 <!doctype html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VAUDAX</title>
-    <meta name="description" content="VAUDAX : études, argent, santé, travail et habitudes au même endroit. Tes données restent sur ton appareil et se synchronisent sur ton compte." />
-    <meta name="theme-color" content="#0f141c" />
+    <title>VAUDAX — Habitudes, santé et études au même endroit</title>
+    <meta name="description" content="VAUDAX : un seul écran chaque matin pour tenir tes habitudes, prendre soin de ta santé et suivre tes études. Gratuit, sans publicité." />
+    <meta name="theme-color" content="#f7f6f2" />
+    <script>
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('audax-display') || '{}');
+          var t = saved && saved.theme;
+          var dark = t === 'dark' || ((!t || t === 'auto') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var eff = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = eff;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', eff === 'dark' ? '#0b0e14' : '#f7f6f2');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" />
@@ -15,10 +28,12 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Open Graph / social sharing -->
-    <meta property="og:title" content="VAUDAX — Organise ta vie" />
-    <meta property="og:description" content="Études, argent, santé, travail et habitudes au même endroit." />
+    <meta property="og:title" content="VAUDAX — Habitudes, santé et études au même endroit" />
+    <meta property="og:description" content="Un seul écran chaque matin pour tenir tes habitudes, prendre soin de ta santé et rester régulier. Gratuit, sans publicité." />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="/og-vaudax.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/og-vaudax.png" />
   </head>
   <body>
     <div id="root"></div>

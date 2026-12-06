@@ -8,16 +8,15 @@ export const PUBLIC_LINKS = [
   { to: '/accessibilite', label: 'Accessibilité' },
 ];
 export const PILLARS = [
-  { icon: 'sun', title: 'Aujourd’hui', text: 'Chaque matin, ce qu’il reste à faire : habitudes à cocher, médicaments, rendez-vous, échéances. Un oubli d’hier se rattrape en un geste.' },
-  { icon: 'health', title: 'Santé', text: 'Sommeil, repas, sport ou exercices doux, tension, médicaments avec rappels, rendez-vous, fiche d’urgence.' },
-  { icon: 'money', title: 'Argent', text: 'Noter une dépense en quelques secondes, suivre son budget, ses factures et son épargne, dans sa propre monnaie.' },
-  { icon: 'learn', title: 'Apprendre', text: 'Cours, emploi du temps, notes et révisions pour les études ; lectures, langue, instrument ou permis pour tout le monde.' },
+  { icon: 'habits', color: 'var(--domain-habits)', title: 'Habitudes', text: 'Des routines simples à cocher chaque matin, des séries motivantes et des jours joker pour garder le rythme sans culpabiliser.' },
+  { icon: 'health', color: 'var(--domain-health)', title: 'Santé & énergie', text: 'Sommeil, check-in du matin, sport, hydratation, médicaments avec rappels et fiche d’urgence au même endroit.' },
+  { icon: 'learn', color: 'var(--domain-learning)', title: 'Études & lectures', text: 'Cours, emploi du temps, révisions espacées et suivi de tes lectures pour avancer régulièrement, si tu en as besoin.' },
 ];
 export const FOR_WHOM = [
-  'Un étudiant qui jongle entre cours, examens et petit budget.',
-  'Une personne active qui veut garder la forme et ses comptes en ordre.',
-  'Un parent ou un aidant qui pense aux rendez-vous et aux traitements.',
-  'Une personne âgée qui veut un outil simple, en grands caractères.',
+  'Un étudiant qui veut organiser ses cours, ses révisions et son rythme de sommeil.',
+  'Une personne active qui veut tenir ses habitudes, faire du sport et suivre son énergie.',
+  'Un parent ou un aidant qui pense aux rendez-vous et aux traitements du quotidien.',
+  'Toute personne qui veut un outil calme, lisible en grands caractères et sans publicité.',
 ];
 export const PROMISES = [
   { icon: 'type', text: 'Lisible par tous : texte agrandi, contraste fort, mode Simple sans jargon.' },

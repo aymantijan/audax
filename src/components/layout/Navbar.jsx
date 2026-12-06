@@ -8,7 +8,7 @@ import { DESKTOP_POLES, poleByKey, poleOfPath } from '../../utils/navigation';
 import GlobalSearch from './GlobalSearch';
 import HelpButton from './HelpButton';
 import { openAssistant } from '../../services/assistant';
-import { saveLocalDisplay } from '../../utils/display';
+import { applyDisplay, effectiveTheme, resolveDisplay, saveLocalDisplay } from '../../utils/display';
 import { t } from '../../i18n';
 
 // Top bar: logo, the sections (from md up; phones use the bottom tabs),
@@ -68,14 +68,15 @@ export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, updateProfile, logout } = useAuthStore();
-  const theme = user?.theme || 'dark';
+  const resolved = resolveDisplay(user);
+  const theme = effectiveTheme(resolved.theme);
   const activePole = poleOfPath(location.pathname);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     updateProfile({ theme: next });
     saveLocalDisplay({ theme: next });
-    document.documentElement.dataset.theme = next;
+    applyDisplay({ ...resolved, theme: next });
   };
 
   const handleLogout = () => {
@@ -85,10 +86,10 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="fixed top-0 inset-x-0 h-16 bg-surface border-b border-line z-50">
+    <nav className="fixed top-0 inset-x-0 h-16 glass-bar border-b border-line z-50">
       <div className="max-w-7xl mx-auto px-4 h-full flex items-center justify-between gap-4">
         <button type="button" className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => navigate('/today')} aria-label={t('VAUDAX, aller à Aujourd’hui')}>
-          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-accent2 flex items-center justify-center">
+          <span className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow-sm">
             <Zap size={16} className="text-on-accent" />
           </span>
           <span className="brand-word font-display text-xl tracking-widest">VAUDAX</span>

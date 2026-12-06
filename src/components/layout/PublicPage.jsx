@@ -23,16 +23,16 @@ export default function PublicPage({ children, narrow = true }) {
   const user = useAuthStore((s) => s.user);
   return (
     <div className="min-h-screen bg-base text-ink">
-      <header className="border-b border-line bg-surface">
-        <div className={`${narrow ? 'max-w-3xl' : 'max-w-5xl'} mx-auto px-4 h-16 flex items-center justify-between gap-3`}>
-          <Link to="/decouvrir" className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-accent2 flex items-center justify-center"><Zap size={16} className="text-on-accent" /></span>
+      <header className="sticky top-0 z-40 border-b border-line glass-bar">
+        <div className={`${narrow ? 'max-w-3xl' : 'max-w-6xl'} mx-auto px-4 h-16 flex items-center justify-between gap-3`}>
+          <Link to="/decouvrir" className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow-sm"><Zap size={16} className="text-on-accent" /></span>
             <span className="font-display text-xl tracking-widest">VAUDAX</span>
           </Link>
-          <Link to={user ? '/today' : '/welcome'} className="ui-btn rounded-lg border border-line px-3 py-2 text-sm hover:border-accent">{user ? t('Ouvrir VAUDAX') : t('Se connecter')}</Link>
+          <Link to={user ? '/today' : '/welcome'} className="ui-btn btn-press rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-medium hover:border-accent transition-colors">{user ? t('Ouvrir VAUDAX') : t('Se connecter')}</Link>
         </div>
       </header>
-      <main className={`${narrow ? 'max-w-3xl' : 'max-w-5xl'} mx-auto px-4 py-8`}>
+      <main className={`${narrow ? 'max-w-3xl' : 'max-w-6xl'} mx-auto px-4 py-8 sm:py-10`}>
         {children}
         <PublicFooter />
       </main>

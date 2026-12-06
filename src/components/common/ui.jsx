@@ -4,9 +4,12 @@ import { createPortal } from 'react-dom';
 import { useUiStore } from '../../store/uiStore';
 import { t } from '../../i18n';
 
-export function Card({ title, action, children, className = '' }) {
+export function Card({ title, action, children, className = '', variant = 'default' }) {
+  const tone = variant === 'featured'
+    ? 'bg-gradient-to-br from-card via-card to-accent/5 border-accent/30'
+    : 'bg-card border-line';
   return (
-    <div className={`bg-card border border-line rounded-2xl p-5 shadow-sm ${className}`}>
+    <div className={`${tone} border rounded-2xl p-5 card-surface ${className}`}>
       {(title || action) && (
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           {title && <h3 className="text-sm font-semibold text-ink">{title}</h3>}
@@ -24,7 +27,7 @@ export const isFigure = (v) => typeof v === 'number' || (typeof v === 'string' &
 
 export function Stat({ label, value, sub, color }) {
   return (
-    <div className="bg-card border border-line rounded-2xl p-4 shadow-sm">
+    <div className="bg-card border border-line rounded-2xl p-4 card-surface">
       <div className="text-xs font-medium text-mute mb-1">{label}</div>
       <div className={`text-2xl font-bold tracking-tight ${isFigure(value) ? 'font-data' : ''}`} style={color ? { color } : undefined}>
         {value}
@@ -43,7 +46,7 @@ export function Button({ children, variant = 'primary', className = '', ...props
   };
   return (
     <button
-      className={`ui-btn px-4 py-2 rounded-xl text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${styles[variant]} ${className}`}
+      className={`ui-btn btn-press px-4 py-2 rounded-xl text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${styles[variant]} ${className}`}
       {...props}
     >
       {children}
@@ -124,6 +127,44 @@ export function ProgressBar({ value, max = 100, color = 'var(--accent-primary)',
   return (
     <div className="w-full bg-surface rounded-full overflow-hidden" style={{ height }}>
       <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
+}
+
+// Smooth circular progress ring for daily habit/goal completion.
+export function ProgressRing({ value = 0, max = 100, size = 72, stroke = 6, color = 'var(--accent-primary)', label, sub }) {
+  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (pct / 100) * c;
+  return (
+    <div
+      className={`relative inline-flex items-center justify-center shrink-0 ${pct >= 100 ? 'ring-celebrate' : ''}`}
+      style={{ width: size, height: size }}
+      role="progressbar"
+      aria-valuenow={Math.round(pct)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className="ring-arc"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
+        <span className="font-data text-sm font-bold text-ink">{label ?? `${Math.round(pct)}%`}</span>
+        {sub && <span className="text-[0.625rem] text-mute mt-0.5">{sub}</span>}
+      </div>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Sun, Moon, Contrast } from 'lucide-react';
+import { Monitor, Sun, Moon, Contrast } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { TEXT_SIZES, resolveDisplay, saveLocalDisplay, applyDisplay } from '../../utils/display';
 import { LANGUAGES, t } from '../../i18n';
 
-const chip = (active) => `ui-btn flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${active ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-line text-mute hover:text-ink'}`;
+const chip = (active) => `ui-btn btn-press flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${active ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-line text-mute hover:text-ink'}`;
 
 // Language, text size, theme and contrast in one place (A4, G4). Shown on the very first
 // screen and in Paramètres → Affichage. Applies at once; saved on the profile
@@ -21,6 +21,12 @@ export default function DisplayControls({ compact = false }) {
     if (user) updateProfile(patch);
     applyDisplay(next);
   };
+
+  const themes = [
+    { value: 'auto', label: t('Auto'), Icon: Monitor },
+    { value: 'light', label: t('Clair'), Icon: Sun },
+    { value: 'dark', label: t('Sombre'), Icon: Moon },
+  ];
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-4'}>
@@ -46,10 +52,17 @@ export default function DisplayControls({ compact = false }) {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" aria-pressed={d.theme === 'light'} onClick={() => set({ theme: d.theme === 'light' ? 'dark' : 'light' })} className={chip(false)}>
-          {d.theme === 'light' ? <Moon size={15} /> : <Sun size={15} />} {d.theme === 'light' ? t('Thème sombre') : t('Thème clair')}
-        </button>
+      <div className={compact ? 'space-y-2' : 'grid sm:grid-cols-2 gap-2 items-end'}>
+        <div>
+          {!compact && <div className="text-sm font-medium mb-1.5">{t('Thème')}</div>}
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t('Thème')}>
+            {themes.map(({ value, label, Icon }) => (
+              <button key={value} type="button" aria-pressed={d.theme === value} onClick={() => set({ theme: value })} className={chip(d.theme === value)}>
+                <Icon size={15} /> <span className="text-xs sm:text-sm">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <button type="button" aria-pressed={d.contrast === 'high'} onClick={() => set({ contrast: d.contrast === 'high' ? 'normal' : 'high' })} className={chip(d.contrast === 'high')}>
           <Contrast size={15} /> {t('Contraste fort')}
         </button>

@@ -10,6 +10,7 @@ import { weekFigures, compareWeeks, weekHeadline, addDays, mondayOf } from '../.
 import { fmtDateShort, fmtMAD, todayKey } from '../../utils/formatters';
 import { openAssistant } from '../../services/assistant';
 import { Card, Button } from '../common/ui';
+import { FINANCE_PAUSED } from '../../utils/navigation';
 import { t } from '../../i18n';
 
 const fmtValue = (row, v) => {
@@ -40,7 +41,7 @@ export default function LifeReviewCard() {
   const attendance = useLearningStore((s) => s.attendance);
 
   const { rows, headline } = useMemo(() => {
-    const data = { habits, logs, energyLogs, workouts, sessions, journal, readLog, courses, academic, attendance };
+    const data = { habits, logs, energyLogs, workouts, sessions, journal: FINANCE_PAUSED ? [] : journal, readLog, courses, academic, attendance };
     const cur = weekFigures(data, monday, today);
     const prev = weekFigures(data, addDays(monday, -7), today);
     const r = compareWeeks(cur, prev);

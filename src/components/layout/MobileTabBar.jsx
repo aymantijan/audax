@@ -10,7 +10,7 @@ export default function MobileTabBar() {
   const activePole = poleOfPath(location.pathname);
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-surface border-t border-line flex items-stretch"
+      className="md:hidden fixed bottom-0 inset-x-0 z-50 glass-bar border-t border-line flex items-stretch"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       aria-label={t('Sections')}
     >

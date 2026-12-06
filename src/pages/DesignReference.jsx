@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, Trash2, Inbox, CheckCircle2, Circle } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { Card, Stat, Button, Field, Input, Select, Badge, Modal, EmptyState, ProgressBar, IconButton, DataTable, playSeal } from '../components/common/ui';
+import { Card, Stat, Button, Field, Input, Select, Badge, Modal, EmptyState, ProgressBar, ProgressRing, IconButton, DataTable, playSeal } from '../components/common/ui';
 import { tooltipStyle, axisTick, gridProps, SERIES } from '../components/common/chart-theme';
 
 // Internal reference page (/design): every shared component and colour token in
@@ -12,8 +12,11 @@ const TOKENS = [
   ['--bg-tertiary', 'Carte'],
   ['--text-primary', 'Texte'],
   ['--text-secondary', 'Texte secondaire'],
-  ['--accent-primary', 'Accent (or)'],
+  ['--accent-primary', 'Accent (émeraude)'],
   ['--accent-secondary', 'Accent secondaire'],
+  ['--domain-habits', 'Habitudes'],
+  ['--domain-health', 'Santé'],
+  ['--domain-learning', 'Études'],
   ['--success', 'Succès'],
   ['--warning', 'Attention'],
   ['--error', 'Erreur'],
@@ -32,6 +35,7 @@ const SAMPLE_CHART = [
 export default function DesignReference() {
   const [modal, setModal] = useState(false);
   const [done, setDone] = useState(false);
+  const [ringDone, setRingDone] = useState(2);
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div>
@@ -97,17 +101,25 @@ export default function DesignReference() {
         </Modal>
       </Card>
 
-      <Card title="Validation">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            aria-label={done ? 'Décocher' : 'Cocher'}
-            onClick={(e) => { if (!done) playSeal(e.currentTarget); setDone(!done); }}
-            className="ui-icon-btn rounded-full flex items-center justify-center text-accent cursor-pointer"
-          >
-            {done ? <CheckCircle2 size={22} /> : <Circle size={22} className="text-mute" />}
-          </button>
-          <span className="text-sm text-mute">L’unique animation de validation (habitude faite, cours pointé, semaine close).</span>
+      <Card title="Validation & anneau de progression">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label={done ? 'Décocher' : 'Cocher'}
+              onClick={(e) => { if (!done) playSeal(e.currentTarget); setDone(!done); }}
+              className="ui-icon-btn rounded-full flex items-center justify-center text-accent cursor-pointer"
+            >
+              {done ? <CheckCircle2 size={22} /> : <Circle size={22} className="text-mute" />}
+            </button>
+            <span className="text-sm text-mute">Animation de validation (habitude faite, cours pointé, semaine close).</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <ProgressRing value={ringDone} max={3} label={`${ringDone}/3`} />
+            <Button variant="secondary" onClick={() => setRingDone((n) => (n >= 3 ? 0 : n + 1))}>
+              Tester l’anneau ({ringDone}/3)
+            </Button>
+          </div>
         </div>
       </Card>
 

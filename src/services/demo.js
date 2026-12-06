@@ -10,6 +10,7 @@ import { useAccountingStore } from '../store/accountingStore';
 import { HABIT_TEMPLATES } from '../utils/habit-templates';
 import { uid, todayKey } from '../utils/formatters';
 import { eraseThisDevice } from './data-reset';
+import { FINANCE_PAUSED } from '../utils/navigation';
 import { t } from '../i18n';
 
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return todayKey(d); };
@@ -29,13 +30,13 @@ export function startDemo() {
   auth.register({ name: t('Exemple'), primaryDomain: 'health' });
   auth.updateProfile({ demo: true, onboarded: true, tourSeen: true, uiLevel: 'simple', occupation: '' });
 
-  const names = ['Marcher 20 minutes', 'Prendre mes médicaments', 'Lecture quotidienne (30 min)', 'Boire 8 verres d’eau'];
+  const names = ['Marcher 20 minutes', 'Boire 8 verres d’eau', 'Lecture quotidienne (30 min)', 'Sport le matin'];
   const habits = names.map((n, i) => ({ ...tpl(n), name: t(n), id: uid(), startDate: daysAgo(30), createdAt: Date.now() - 30 * 86400000, order: i, archived: false }));
   const logs = [];
   for (let d = 1; d <= 21; d += 1) {
     habits.forEach((h, i) => { if ((d + i) % 4 !== 0) logs.push({ habitId: h.id, date: daysAgo(d), completed: true, value: h.kind === 'quantity' ? h.target : undefined }); });
   }
-  logs.push({ habitId: habits[1].id, date: todayKey(), completed: true });
+  logs.push({ habitId: habits[0].id, date: todayKey(), completed: true });
   const energyLogs = Array.from({ length: 10 }, (_, i) => ({ date: daysAgo(i + 1), energyStartLevel: 6 + (i % 3), stressLevel: 3 + (i % 2), sleepData: { sleepQualityScore: 6 + (i % 3), hours: 7 } }));
   useHabitStore.setState({ habits, logs, energyLogs });
 
@@ -51,10 +52,12 @@ export function startDemo() {
     workouts: [3, 6, 10].map((n) => ({ id: uid(), date: daysAgo(n), type: 'sport', category: 'sport', sessionType: 'gentle', exercise: t('Marche douce'), durationMin: 14, sets: [], quality: 7, notes: '', createdAt: Date.now() })),
   });
 
-  const entry = (n, label, debit, credit, amount) => ({ id: uid(), date: daysAgo(n), ref: `D${n}`, label, lines: [{ account: debit, debit: amount, credit: 0 }, { account: credit, debit: 0, credit: amount }], createdAt: Date.now(), updatedAt: Date.now() });
-  useAccountingStore.setState({
-    journal: [entry(25, t('Salaire'), '511', '711', 2000), entry(12, t('Courses'), '621', '511', 85), entry(6, t('Pharmacie'), '641', '511', 23), entry(2, t('Courses'), '621', '511', 64)],
-  });
+  if (!FINANCE_PAUSED) {
+    const entry = (n, label, debit, credit, amount) => ({ id: uid(), date: daysAgo(n), ref: `D${n}`, label, lines: [{ account: debit, debit: amount, credit: 0 }, { account: credit, debit: 0, credit: amount }], createdAt: Date.now(), updatedAt: Date.now() });
+    useAccountingStore.setState({
+      journal: [entry(25, t('Salaire'), '511', '711', 2000), entry(12, t('Courses'), '621', '511', 85), entry(6, t('Pharmacie'), '641', '511', 23), entry(2, t('Courses'), '621', '511', 64)],
+    });
+  }
 }
 
 export async function endDemo() {

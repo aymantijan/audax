@@ -70,8 +70,15 @@ export default function App() {
   const lang = useLang((s) => (s.dict ? s.lang : 'fr')); // a new language remounts the screens (i18n/index.js)
 
   // Theme, text size and contrast (utils/display.js): profile first, then this device.
+  // When theme is 'auto', follow live phone/OS light-dark changes.
   useEffect(() => {
-    applyDisplay(resolveDisplay(user));
+    const resolved = resolveDisplay(user);
+    applyDisplay(resolved);
+    if (resolved.theme !== 'auto' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyDisplay(resolved);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
   }, [user?.theme, user?.textSize, user?.contrast, user?.language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // One-time migration: sex/dobYear/heightCm used to live on healthStore's

@@ -1,39 +1,51 @@
 @import "tailwindcss";
 
-/* ---- Theme tokens — VAUDAX identity (THE BIG PLAN, étape 2) ----
-   Modern, high-contrast slate dark mode by default, crisp day light mode as an option.
+/* ---- Theme tokens — VAUDAX "Clarté & Calme" identity ----
+   Calm light mode by default (:root / [data-theme="light"]), refined Obsidian dark counterpart.
    Status colours (success / warning / error) stay distinct from the primary accent. */
 :root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #f7f6f2;     /* pierre chaude très douce — fond */
+  --bg-secondary: #efece6;   /* surfaces & barres */
+  --bg-tertiary: #ffffff;    /* cartes blanches nettes */
+  --text-primary: #14171f;   /* charbon net */
+  --text-secondary: #5b6472;
+  --accent-primary: #0f8a68; /* émeraude profond : contraste ≥ 4.5:1 */
+  --accent-secondary: #d97706; /* ambre chaleureux */
+  --domain-habits: #d97706;
+  --domain-health: #0f8a68;
+  --domain-learning: #2563eb;
+  --success: #059669;
+  --warning: #b45309;        /* ≥ 4.5:1 sur fond clair et cartes */
+  --error: #dc2626;
+  --border: #e4e1d9;
+  --on-accent: #ffffff;
+  --shadow-card: 0 1px 2px rgba(20, 23, 31, 0.04), 0 6px 20px rgba(20, 23, 31, 0.045);
+  --shadow-elevated: 0 10px 30px rgba(20, 23, 31, 0.09);
+  --glass-bg: color-mix(in srgb, #ffffff 82%, transparent);
+}
+
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-primary: #0f141c;   /* ardoise profond — page */
-  --bg-secondary: #151c28; /* surfaces & barres */
-  --bg-tertiary: #1c2536;  /* cartes bien détachées du fond */
-  --text-primary: #f1f5f9; /* blanc ardoise net */
-  --text-secondary: #94a3b8;
-  --accent-primary: #f59e0b; /* ambre vif */
-  --accent-secondary: #818cf8; /* indigo (graphiques, second accent) */
+  --bg-primary: #0b0e14;     /* graphite profond */
+  --bg-secondary: #121722;   /* surfaces & barres */
+  --bg-tertiary: #171d2b;    /* cartes bien détachées */
+  --text-primary: #f3f5f8;   /* blanc net */
+  --text-secondary: #98a2b3;
+  --accent-primary: #10b981; /* émeraude lumineux */
+  --accent-secondary: #f59e0b; /* ambre doux */
+  --domain-habits: #f59e0b;
+  --domain-health: #34d399;
+  --domain-learning: #60a5fa;
   --success: #34d399;
   --warning: #fbbf24;
   --error: #f87171;
-  --border: #2a364d;
-  --on-accent: #0f141c; /* text on accent buttons */
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --bg-primary: #f4f6f9;   /* fond clair ardoise très doux */
-  --bg-secondary: #eaeef4; /* surfaces */
-  --bg-tertiary: #ffffff;  /* cartes blanches nettes */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --accent-primary: #b45309; /* ambre foncé : contraste ≥ 5:1 */
-  --accent-secondary: #4f46e5;
-  --success: #047857;
-  --warning: #b45309; /* ≥ 4.5:1 sur fond clair et cartes (WCAG AA) */
-  --error: #be123c;
-  --border: #cbd5e1;
-  --on-accent: #ffffff;
+  --border: #242d3f;
+  --on-accent: #052017;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.24);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --glass-bg: color-mix(in srgb, #121722 82%, transparent);
 }
 
 /* Map tokens into Tailwind utilities (bg-base, text-ink, border-line, ...) */
@@ -114,11 +126,11 @@ body {
   }
 }
 /* Strong contrast: secondary text and borders close to the main text. */
-:root[data-contrast="high"],
 :root[data-contrast="high"][data-theme="dark"] {
   --text-secondary: #e2e8f0;
   --border: #64748b;
 }
+:root[data-contrast="high"],
 :root[data-contrast="high"][data-theme="light"] {
   --text-secondary: #1e293b;
   --border: #475569;
@@ -175,17 +187,67 @@ table {
   animation: toast-in 0.25s ease-out;
 }
 
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary) 25%, transparent);
+.glow {
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Frosted glass navigation bars */
+.glass-bar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Elevated card surface and gentle hover transition */
+.card-surface {
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+/* Tactile button feedback */
+.btn-press {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
-  50% {
-    box-shadow: 0 0 16px 2px color-mix(in srgb, var(--accent-primary) 25%, transparent);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
-.glow {
-  animation: pulse-glow 2.5s ease-in-out infinite;
+.animate-in {
+  animation: fade-up 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger-1 { animation-delay: 60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+
+@keyframes check-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.check-pop {
+  animation: check-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ring-glow {
+  0% { filter: drop-shadow(0 0 0 color-mix(in srgb, var(--accent-primary) 0%, transparent)); }
+  50% { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent-primary) 45%, transparent)); }
+  100% { filter: drop-shadow(0 0 0 color-mix(in srgb, var(--accent-primary) 0%, transparent)); }
+}
+.ring-celebrate {
+  animation: ring-glow 0.9s ease-out;
+}
+.ring-arc {
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Figures (amounts, times, percentages) in the data face. */
