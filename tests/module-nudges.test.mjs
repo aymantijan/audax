@@ -5,11 +5,17 @@ import { moduleNudges } from '../src/utils/module-nudges.js';
 const DAY = 86400000;
 const now = Date.UTC(2026, 8, 27);
 
-test('a money habit suggests Finances while the ledger is empty', () => {
+test('a money habit suggests nothing while Patrimoine is paused', () => {
+  // Finances paused on 2026-12-06 (navigation.js MODULES.finance.paused).
   const n = moduleNudges({ user: { createdAt: now }, habitNames: ['Noter ses dépenses du jour'], counts: { journal: 0 }, now });
-  assert.equal(n[0].id, 'try-finance');
+  assert.equal(n.some((x) => x.id === 'try-finance'), false);
+});
+
+test('a sport habit suggests Santé while no workout is logged', () => {
+  const n = moduleNudges({ user: { createdAt: now }, habitNames: ['Sport le matin'], counts: { workouts: 0 }, now });
+  assert.equal(n[0].id, 'try-health');
   assert.equal(n[0].action.type, 'open');
-  assert.equal(moduleNudges({ user: { createdAt: now }, habitNames: ['Noter ses dépenses du jour'], counts: { journal: 3 }, now }).length, 0);
+  assert.equal(moduleNudges({ user: { createdAt: now }, habitNames: ['Sport le matin'], counts: { workouts: 3 }, now }).length, 0);
 });
 
 test('a focus habit with the Minuteur switched off suggests switching it on', () => {
@@ -33,6 +39,6 @@ test('unused modules are offered for hiding only after three weeks', () => {
 });
 
 test('a dismissed suggestion never comes back', () => {
-  const user = { createdAt: now, dismissedNudges: ['try-finance'] };
-  assert.equal(moduleNudges({ user, habitNames: ['Suivre mon budget'], now }).length, 0);
+  const user = { createdAt: now, dismissedNudges: ['try-health'] };
+  assert.equal(moduleNudges({ user, habitNames: ['Sport le matin'], now }).length, 0);
 });

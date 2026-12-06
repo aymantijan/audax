@@ -401,6 +401,7 @@ export default {
   "Tout ce que tu as noté, sur une seule ligne du temps.": "كل ما سجّلته، على خط زمني واحد.",
   "Tout est fait — protège ta série demain.": "كل شيء تم — حافظ على سلسلتك غدًا.",
   "Tout reste modifiable plus tard. Études, Santé, Finances, Habitudes et Objectifs sont toujours là.": "كل شيء قابل للتعديل لاحقًا. الدراسة والصحة والمالية والعادات والأهداف موجودة دائمًا.",
+  "Tout reste modifiable plus tard. Études, Santé, Habitudes et Objectifs sont toujours là.": "كل شيء قابل للتعديل لاحقًا. الدراسة والصحة والعادات والأهداف موجودة دائمًا.",
   "Tout se corrige, même pour un jour passé. Une suppression s’annule, et la corbeille garde 30 jours. Le « ? » en haut explique chaque écran.": "كل شيء قابل للتصحيح، حتى ليوم مضى. الحذف يمكن التراجع عنه، وسلة المحذوفات تحتفظ 30 يومًا. علامة «؟» في الأعلى تشرح كل شاشة.",
   "Toute ta semaine, jour par jour : cours, habitudes, évaluations, échéances, sport.": "أسبوعك كاملًا، يومًا بيوم: الدروس، العادات، التقييمات، المستحقات، الرياضة.",
   "Toutes tes habitudes du jour sont faites.": "كل عادات اليوم مُنجزة.",

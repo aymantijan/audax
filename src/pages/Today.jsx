@@ -30,6 +30,7 @@ import { CheckinModal } from '../components/habits/HabitModals';
 import { QuickCheckinPresets, QuickWaterBar, TodayMoneyQuickCard } from '../components/today/TodayQuickActions';
 
 import { useCustomCards } from '../components/today/CustomCards';
+import { FINANCE_PAUSED } from '../utils/navigation';
 import { t, locale } from '../i18n';
 
 const SIDE_CARD_IDS = new Set(['checkin', 'echeances', 'health', 'learning', 'focus']);
@@ -185,7 +186,7 @@ export default function Today() {
         )}
       </Card>
     ) },
-    { id: 'echeances', label: t('Échéances'), node: (
+    ...(FINANCE_PAUSED ? [] : [{ id: 'echeances', label: t('Échéances'), node: (
       <TodayMoneyQuickCard>
         {(overdueEcheances.length > 0 || upcomingEcheances.length > 0) && (
           <ul className="space-y-2 mt-2">
@@ -198,7 +199,7 @@ export default function Today() {
           </ul>
         )}
       </TodayMoneyQuickCard>
-    ) },
+    ) }]),
     { id: 'health', label: t('Santé'), node: (
       <Card
         title={t('Santé')}

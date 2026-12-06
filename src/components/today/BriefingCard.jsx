@@ -7,6 +7,7 @@ import { useAccountingStore } from '../../store/accountingStore';
 import { useHabitStore } from '../../store/habitStore';
 import { periodOf } from '../../utils/objectives';
 import { buildBriefing } from '../../utils/briefing';
+import { FINANCE_PAUSED } from '../../utils/navigation';
 import { isDue } from '../../utils/fsrs';
 import { todayKey } from '../../utils/formatters';
 import { openAssistant } from '../../services/assistant';
@@ -35,8 +36,10 @@ export default function BriefingCard({ habitsDue, habitsDone, checkinDone }) {
     let overdue = [];
     let todayDue = [];
     try {
-      overdue = acc.getOverdueEcheances();
-      todayDue = acc.getUpcomingEcheances(0).filter((e) => (e.occurrenceDate || e.date) === today);
+      if (!FINANCE_PAUSED) { // Patrimoine paused: no payment lines
+        overdue = acc.getOverdueEcheances();
+        todayDue = acc.getUpcomingEcheances(0).filter((e) => (e.occurrenceDate || e.date) === today);
+      }
     } catch { /* no schedules */ }
     return buildBriefing({
       today, courses, academic, habitsDue, habitsDone, checkinDone,

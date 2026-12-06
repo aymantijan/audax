@@ -7,6 +7,7 @@ import { useTimelineData, useLifeLinks, LinksList } from '../components/today/Li
 import { formatMoney } from '../utils/currency';
 import { fmtDateShort, todayKey } from '../utils/formatters';
 import { Card, EmptyState } from '../components/common/ui';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 const ICONS = { etudes: GraduationCap, sante: HeartPulse, argent: Wallet, habitudes: Flame };
 const PERIODS = [{ key: 7, label: '7 jours' }, { key: 30, label: '30 jours' }, { key: 90, label: '3 mois' }, { key: 0, label: 'Tout' }];
@@ -57,7 +58,9 @@ export default function Timeline() {
           </div>
           <div className="flex flex-wrap gap-2 mb-4">
             <button type="button" className={chip(!domain)} onClick={() => setDomain(null)}>Tout</button>
-            {Object.entries(DOMAINS).map(([k, d]) => (
+            {Object.entries(DOMAINS)
+              .filter(([k]) => !(FINANCE_PAUSED && k === 'argent'))
+              .map(([k, d]) => (
               <button key={k} type="button" className={chip(domain === k)} onClick={() => setDomain(domain === k ? null : k)}>{d.label}</button>
             ))}
             <span className="w-px bg-line mx-1" />
@@ -86,7 +89,7 @@ export default function Timeline() {
               ))}
               {list.length > shown && <button type="button" className="text-xs text-accent hover:underline cursor-pointer" onClick={() => setShown((n) => n + PAGE)}>Voir plus ({list.length - shown})</button>}
             </div>
-          ) : <EmptyState>{q ? 'Rien ne correspond à cette recherche sur cette période.' : 'Rien de noté sur cette période. Utilise le bouton + pour noter une dépense, une séance, ton sommeil…'}</EmptyState>}
+          ) : <EmptyState>{q ? 'Rien ne correspond à cette recherche sur cette période.' : FINANCE_PAUSED ? 'Rien de noté sur cette période. Utilise le bouton + pour noter une séance, ton sommeil, une révision…' : 'Rien de noté sur cette période. Utilise le bouton + pour noter une dépense, une séance, ton sommeil…'}</EmptyState>}
         </Card>
       ) : (
         <>

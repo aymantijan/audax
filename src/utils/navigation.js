@@ -28,26 +28,37 @@ export const MODULES = {
 
   health: { label: 'Santé', to: '/health', icon: HeartPulse },
 
-  finance: { label: 'Finances', to: '/finance', icon: Wallet },
+  // Paused on 2026-12-06: off everywhere, its URLs lead to Aujourd'hui (App.jsx).
+  // Code and data (accountingStore, `audax-*` keys, app_state rows) are kept.
+  finance: { label: 'Finances', to: '/finance', icon: Wallet, paused: true },
 };
+
+// True while Patrimoine (the money section) is paused. Anything that shows
+// money (cards, alerts, shortcuts, search) checks this before rendering.
+export const FINANCE_PAUSED = !!MODULES.finance.paused;
 
 export const POLES = [
   { key: 'etudes', label: 'Études & savoir', short: 'Études', home: '/learning', icon: GraduationCap, blurb: 'Apprendre et créer', modules: ['learning', 'readings', 'skills', 'creative'] },
   { key: 'sante', label: 'Santé', short: 'Santé', home: '/health', icon: HeartPulse, blurb: 'Corps et énergie', modules: ['health'] },
   { key: 'today', label: 'Aujourd’hui', short: 'Aujourd’hui', home: '/today', icon: Sun, blurb: 'Le centre de pilotage', modules: ['today', 'week', 'goals', 'habits', 'focus', 'timeline', 'challenges'] },
+];
+
+// Paused sections: kept for a later return, out of every menu.
+export const PAUSED_POLES = [
   { key: 'patrimoine', label: 'Patrimoine', short: 'Patrimoine', home: '/finance', icon: Wallet, blurb: 'Argent et investissements', modules: ['finance'] },
 ];
 
-// Same order on desktop and phone. With four sections there is no middle
-// slot, so the phone bar no longer raises Aujourd'hui (see MobileTabBar).
-export const DESKTOP_POLES = ['today', 'etudes', 'sante', 'patrimoine'];
-export const MOBILE_POLES = DESKTOP_POLES;
+// Desktop reads left to right from Aujourd'hui; the phone bar puts
+// Aujourd'hui in the raised middle slot (see MobileTabBar).
+export const DESKTOP_POLES = ['today', 'etudes', 'sante'];
+export const MOBILE_POLES = ['etudes', 'today', 'sante'];
 
 export const poleByKey = (key) => POLES.find((p) => p.key === key);
 
 export function isModuleEnabled(user, key) {
   const m = MODULES[key];
   if (!m) return false; // unknown or removed module (e.g. 'trading' since 2026-10-09)
+  if (m.paused) return false; // paused section (Finances since 2026-12-06)
   if (m.expert && user?.uiLevel === 'simple') return false;
   if (!m.flag) return true;
   const flags = Array.isArray(m.flag) ? m.flag : [m.flag];

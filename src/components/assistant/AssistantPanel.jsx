@@ -9,6 +9,7 @@ import { Modal, Button } from '../common/ui';
 import { splitAnswer, normalizeActions } from '../../utils/assistant-actions';
 import { actionContext } from '../../services/assistant-actions';
 import ActionCard from './ActionCard';
+import { FINANCE_PAUSED } from '../../utils/navigation';
 
 // Suggested questions, shown only when their section is shared.
 const SUGGESTIONS = [
@@ -108,7 +109,7 @@ function AssistantDialog({ onClose, messages, setMessages, pending, clearPending
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
 
-  const suggestions = SUGGESTIONS.filter((s) => scopes.includes(s.scope)).slice(0, 4);
+  const suggestions = SUGGESTIONS.filter((s) => scopes.includes(s.scope) && !(FINANCE_PAUSED && s.scope === 'patrimoine')).slice(0, 4);
 
   return (
     <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><Sparkles size={18} className="text-accent" /> Assistant</span>} wide>

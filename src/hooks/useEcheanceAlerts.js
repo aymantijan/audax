@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAccountingStore } from '../store/accountingStore';
 import { todayKey, fmtMAD } from '../utils/formatters';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -11,6 +12,7 @@ const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 // every interval tick while an échéance stays unpaid.
 export function useEcheanceAlerts() {
   useEffect(() => {
+    if (FINANCE_PAUSED) return undefined; // Patrimoine paused: no money alerts
     const check = () => {
       const { echeanceAlerts, getOverdueEcheances, markEcheanceAlertShown } = useAccountingStore.getState();
       if (!echeanceAlerts.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;

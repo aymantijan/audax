@@ -8,6 +8,7 @@ import { Button, Field, Input, Select } from '../components/common/ui';
 import { t } from '../i18n';
 import { Link } from 'react-router-dom';
 import { PublicFooter } from '../components/layout/PublicPage';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 // When Supabase is configured, cloud accounts are the ONLY path — a local-only
 // "just type a name" fallback next to it would let anyone on a shared deployed
@@ -64,7 +65,7 @@ export default function Welcome() {
                 onChange={(e) => setForm({ ...form, primaryDomain: e.target.value })}
                 options={[
                   { value: 'learning', label: t('Études et apprentissage') },
-                  { value: 'finance', label: t('Argent et finances') },
+                  ...(FINANCE_PAUSED ? [] : [{ value: 'finance', label: t('Argent et finances') }]),
                   { value: 'health', label: t('Santé et forme') },
                   { value: 'growthOutput', label: t('Progression et création') },
                 ]}

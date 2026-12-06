@@ -10,8 +10,12 @@ import { extractCapture, extractReceipt, EXTRACT_ERRORS } from '../../services/e
 import { ASSISTANT_ERRORS } from '../../services/assistant';
 import { formatMoney } from '../../utils/currency';
 import { todayKey, fmtDateShort } from '../../utils/formatters';
+import { FINANCE_PAUSED } from '../../utils/navigation';
 
-const EXAMPLES = ['payé 120 courses', 'couru 5 km en 28 min', 'poids 72,4', 'dormi 7h30', 'révisé 45 min', 'bu 1,5 l d’eau', 'reçu 3000 salaire'];
+const ALL_EXAMPLES = ['payé 120 courses', 'couru 5 km en 28 min', 'poids 72,4', 'dormi 7h30', 'révisé 45 min', 'bu 1,5 l d’eau', 'reçu 3000 salaire'];
+// Patrimoine paused (navigation.js): no money examples, no money drafts, no receipt photo.
+const EXAMPLES = FINANCE_PAUSED ? ALL_EXAMPLES.filter((e) => !/^(payé|reçu) /.test(e)) : ALL_EXAMPLES;
+const isMoney = (d) => d && (d.kind === 'expense' || d.kind === 'income');
 
 const errorText = (err) => EXTRACT_ERRORS[err?.code] || ASSISTANT_ERRORS[err?.code] || ASSISTANT_ERRORS.failed;
 
@@ -37,6 +41,7 @@ export default function CaptureModal({ open, onClose, onQuickEntry }) {
   }, [open]);
 
   const show = (d) => {
+    if (FINANCE_PAUSED && isMoney(d)) { setDraft(null); setNote('Le suivi de l’argent est en pause pour le moment.'); return; }
     setDraft(d); setEditing(false); setNote('');
     setAccounts(d && (d.kind === 'expense' || d.kind === 'income') ? moneyAccounts(d) : { category: null, cash: null });
   };
@@ -81,7 +86,9 @@ export default function CaptureModal({ open, onClose, onQuickEntry }) {
     try {
       const d = normalizeDraft(await extractCapture(t, ctx), ctx);
       if (d) show(d);
-      else setNote('Je n’ai pas compris. Essaie par exemple « payé 120 courses » ou « couru 5 km en 28 min », ou utilise un bouton rapide ci-dessous.');
+      else setNote(FINANCE_PAUSED
+        ? 'Je n’ai pas compris. Essaie par exemple « dormi 7h30 » ou « couru 5 km en 28 min », ou utilise un bouton rapide ci-dessous.'
+        : 'Je n’ai pas compris. Essaie par exemple « payé 120 courses » ou « couru 5 km en 28 min », ou utilise un bouton rapide ci-dessous.');
     } catch (err) {
       setNote(`Je n’ai pas reconnu cette phrase tout seul, et l’IA n’a pas pu répondre : ${errorText(err)}`);
     } finally {
@@ -116,7 +123,7 @@ export default function CaptureModal({ open, onClose, onQuickEntry }) {
   const money = (a, c) => formatMoney(a, c || baseCurrency);
   const K = draft ? CAPTURE_KINDS[draft.kind] : null;
   const shortcuts = [
-    { label: 'Dépense rapide', icon: Wallet, go: () => { onClose(); onQuickEntry(); } },
+    ...(FINANCE_PAUSED ? [] : [{ label: 'Dépense rapide', icon: Wallet, go: () => { onClose(); onQuickEntry(); } }]),
     { label: '+ 250 ml d’eau', icon: Droplets, go: () => instantWater(250) },
     { label: '+ 500 ml d’eau', icon: Droplets, go: () => instantWater(500) },
     { label: 'Séance de sport', icon: Dumbbell, go: () => { onClose(); navigate('/health?quickadd=workout'); } },
@@ -133,10 +140,10 @@ export default function CaptureModal({ open, onClose, onQuickEntry }) {
             className="flex-1 min-w-0 bg-surface border border-line rounded-xl px-3.5 py-2 text-sm text-ink placeholder:text-mute focus:outline-none focus:border-accent" />
           <input ref={photoRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readPhoto(f); }} />
-          <button type="button" onClick={() => photoRef.current?.click()} disabled={!!busy} aria-label="Photo d’un reçu" title="Photo d’un reçu"
+          {!FINANCE_PAUSED && <button type="button" onClick={() => photoRef.current?.click()} disabled={!!busy} aria-label="Photo d’un reçu" title="Photo d’un reçu"
             className="ui-btn shrink-0 flex items-center justify-center rounded-xl border border-line px-3 text-mute hover:text-ink hover:border-accent cursor-pointer disabled:opacity-50">
             {busy === 'photo' ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
-          </button>
+          </button>}
           <Button type="submit" disabled={!text.trim() || !!busy}>
             {busy === 'ai' ? <Loader2 size={15} className="animate-spin" /> : draft ? 'Enregistrer' : 'OK'}
           </Button>

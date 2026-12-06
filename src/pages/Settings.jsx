@@ -17,7 +17,7 @@ import FoodsCard from '../components/settings/FoodsCard';
 import AssistantCard from '../components/settings/AssistantCard';
 import { TrashCard, EraseCard } from '../components/settings/DataCards';
 import DisplayCard from '../components/settings/DisplayCard';
-import { MODULES, POLES, isModuleEnabled, withModule } from '../utils/navigation';
+import { MODULES, POLES, isModuleEnabled, withModule, FINANCE_PAUSED } from '../utils/navigation';
 import { t } from '../i18n';
 import SheetExportButton from '../components/settings/SheetExportButton';
 import { PUBLIC_LINKS } from '../utils/landing-content';
@@ -232,7 +232,7 @@ export default function SettingsPage() {
               onChange={(e) => setForm({ ...form, primaryDomain: e.target.value })}
               options={[
                 { value: 'learning', label: t('Études et apprentissage') },
-                { value: 'finance', label: t('Argent et finances') },
+                ...(FINANCE_PAUSED ? [] : [{ value: 'finance', label: t('Argent et finances') }]),
                 { value: 'health', label: t('Santé et forme') },
                 { value: 'growthOutput', label: t('Progression et création') },
               ]}

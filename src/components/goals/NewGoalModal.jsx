@@ -4,6 +4,7 @@ import { HeartPulse, Wallet, GraduationCap, Flame, PenLine, ChevronRight } from 
 import { useHabitStore } from '../../store/habitStore';
 import { periodOf } from '../../utils/objectives';
 import { todayKey } from '../../utils/formatters';
+import { FINANCE_PAUSED } from '../../utils/navigation';
 import { toast } from '../../store/uiStore';
 import { Modal, Button, Field, Input, Select } from '../common/ui';
 
@@ -55,7 +56,7 @@ export default function NewGoalModal({ open, onClose }) {
         </form>
       ) : (
         <ul className="space-y-2">
-          {KINDS.map((k) => (
+          {KINDS.filter((k) => !(FINANCE_PAUSED && k.key === 'money')).map((k) => (
             <li key={k.key}>
               <button type="button" onClick={() => choose(k)} className="ui-btn w-full flex items-center gap-3 rounded-xl border border-line p-3 text-left hover:border-accent cursor-pointer">
                 <span className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0"><k.icon size={18} /></span>

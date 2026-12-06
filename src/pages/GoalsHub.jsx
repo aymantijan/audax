@@ -6,6 +6,7 @@ import { todayKey } from '../utils/formatters';
 import { Card, ProgressBar, Button } from '../components/common/ui';
 import { SegmentedTabs, tint, countdownLabel } from '../components/learning/design';
 import YearPlan from '../components/goals/YearPlan';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 import NewGoalModal from '../components/goals/NewGoalModal';
 const DOMAIN_ICONS = { health: HeartPulse, finance: Wallet, learning: GraduationCap, habits: Flame };
@@ -68,7 +69,11 @@ export default function GoalsHub() {
     <div className="space-y-5 max-w-5xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-ink">Objectifs</h1>
-        <p className="text-mute text-sm mt-1">Tous tes objectifs au même endroit : santé, argent, études, habitudes. Chacun se modifie dans sa section.</p>
+        <p className="text-mute text-sm mt-1">
+          {FINANCE_PAUSED
+            ? 'Tous tes objectifs au même endroit : santé, études, habitudes. Chacun se modifie dans sa section.'
+            : 'Tous tes objectifs au même endroit : santé, argent, études, habitudes. Chacun se modifie dans sa section.'}
+        </p>
       </div>
       <div>
         <Button onClick={() => setNewOpen(true)}><span className="flex items-center gap-1.5"><Plus size={16} /> Nouvel objectif</span></Button>
@@ -94,7 +99,9 @@ export default function GoalsHub() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <SegmentedTabs value={domain} onChange={setDomain} tabs={[
           { key: 'all', label: 'Tous', count: all.filter((g) => !g.recurring).length },
-          ...Object.entries(GOAL_DOMAINS).map(([k, d]) => ({ key: k, label: d.label, icon: DOMAIN_ICONS[k] })),
+          ...Object.entries(GOAL_DOMAINS)
+            .filter(([k]) => !(FINANCE_PAUSED && k === 'finance'))
+            .map(([k, d]) => ({ key: k, label: d.label, icon: DOMAIN_ICONS[k] })),
         ]} />
       </div>
 

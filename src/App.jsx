@@ -27,7 +27,7 @@ import { PageLoader } from './components/common/ui';
 const Onboarding = lazy(lazyWithRetry(() => import('./pages/Onboarding'), 'Onboarding'));
 const Today = lazy(lazyWithRetry(() => import('./pages/Today'), 'Today'));
 const Learning = lazy(lazyWithRetry(() => import('./pages/Learning'), 'Learning'));
-const Finance = lazy(lazyWithRetry(() => import('./pages/Finance'), 'Finance'));
+// Finance page (Patrimoine) paused on 2026-12-06: kept in src/pages/Finance.jsx, not routed.
 const Habits = lazy(lazyWithRetry(() => import('./pages/Habits'), 'Habits'));
 const Health = lazy(lazyWithRetry(() => import('./pages/Health'), 'Health'));
 const Skills = lazy(lazyWithRetry(() => import('./pages/Skills'), 'Skills'));
@@ -101,10 +101,10 @@ export default function App() {
   }, []);
 
   useHealthReminders(); // local-only browser-notification reminders (see hook for scope/limits)
-  useEcheanceAlerts(); // local-only browser-notification alerts for overdue échéances
+  useEcheanceAlerts(); // overdue échéances — silent while Patrimoine is paused (FINANCE_PAUSED)
   useHabitReminders(); // habit reminders at their chosen time (local only)
   useClassReminders(); // class heads-up + check-in nudge (attendance)
-  useBudgetAlerts(); // local-only browser-notification alerts for budget overruns
+  useBudgetAlerts(); // budget overruns — silent while Patrimoine is paused (FINANCE_PAUSED)
 
   // Cloud sync: only active when Supabase is configured AND the user has a
   // real Supabase session (not just a local profile). Starts/stops on login/logout
@@ -166,7 +166,8 @@ export default function App() {
         <Route path="/learning/course/:courseId" element={<CoursePage />} />
         <Route path="/learning/readings" element={<Readings />} />
         <Route path="/learning/readings/library" element={<Library />} />
-        <Route path="/finance" element={<Finance />} />
+        {/* Patrimoine paused (2026-12-06): pages/Finance.jsx and its data are kept, its URLs lead to Aujourd'hui. */}
+        <Route path="/finance/*" element={<Navigate to="/today" replace />} />
         <Route path="/habits" element={<Habits />} />
         <Route path="/health" element={<Health />} />
         <Route path="/focus" element={<FocusSessions />} />
@@ -182,7 +183,7 @@ export default function App() {
         <Route path="/urgence" element={<Emergency />} />
         {/* Section home redirects directly to its main page */}
         <Route path="/etudes" element={<Navigate to="/learning" replace />} />
-        <Route path="/patrimoine" element={<Navigate to="/finance" replace />} />
+        <Route path="/patrimoine/*" element={<Navigate to="/today" replace />} />
         <Route path="/sante" element={<Navigate to="/health" replace />} />
         <Route path="/aujourdhui" element={<Navigate to="/today" replace />} />
       </Route>

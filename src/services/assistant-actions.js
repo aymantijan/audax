@@ -16,6 +16,7 @@ import { guessCategory } from '../utils/bank-import';
 import { describeDraft } from '../utils/quick-capture';
 import { formatMoney } from '../utils/currency';
 import { fmtDateShort, todayKey } from '../utils/formatters';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 const LOG_KEY = 'vaudax-assistant-log';
 
@@ -86,7 +87,10 @@ export function applyAction(a) {
   return { ...res, undo: TOUCHES[a.type]?.length ? () => { undo(); toast('Annulé', 'info'); } : null };
 }
 
+const isMoneyAction = (a) => a.type === 'budget' || a.type === 'echeance' || (a.type === 'capture' && (a.draft?.kind === 'expense' || a.draft?.kind === 'income'));
+
 function run(a) {
+  if (FINANCE_PAUSED && isMoneyAction(a)) return { ok: false, error: 'Le suivi de l’argent est en pause pour le moment.' };
   switch (a.type) {
     case 'capture':
       return saveDraft(a.draft);

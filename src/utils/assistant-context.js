@@ -18,12 +18,14 @@ import { habitStreak, isHabitShownOn } from './calculations';
 import { getBaseCurrency, todayKey } from './formatters';
 import { lifeLinks } from './life-timeline';
 import { timelineData } from '../services/life-timeline';
+import { FINANCE_PAUSED } from './navigation';
 
 export const ASSISTANT_SCOPES = [
   { key: 'today', label: 'Aujourd’hui (habitudes, objectifs)' },
   { key: 'etudes', label: 'Études & savoir' },
   { key: 'sante', label: 'Santé' },
-  { key: 'patrimoine', label: 'Patrimoine' },
+  // Patrimoine paused (navigation.js): the assistant no longer reads money.
+  ...(FINANCE_PAUSED ? [] : [{ key: 'patrimoine', label: 'Patrimoine' }]),
 ];
 export const DEFAULT_SCOPES = ASSISTANT_SCOPES.map((s) => s.key);
 // Scopes saved on a profile, minus sections that no longer exist (e.g. 'carriere').

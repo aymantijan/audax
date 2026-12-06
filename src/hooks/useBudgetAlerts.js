@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAccountingStore } from '../store/accountingStore';
 import { todayKey, fmtMAD } from '../utils/formatters';
+import { FINANCE_PAUSED } from '../utils/navigation';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -11,6 +12,7 @@ const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 // dismissed last month; within a month it still fires at most once per day.
 export function useBudgetAlerts() {
   useEffect(() => {
+    if (FINANCE_PAUSED) return undefined; // Patrimoine paused: no money alerts
     const check = () => {
       const { budgetAlerts, getBudgetAlerts, markBudgetAlertShown } = useAccountingStore.getState();
       if (!budgetAlerts.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useHealthStore } from '../store/healthStore';
 import { useHabitStore } from '../store/habitStore';
 import { useAccountingStore } from '../store/accountingStore';
+import { FINANCE_PAUSED } from '../utils/navigation';
 import { useLearningStore } from '../store/learningStore';
 import { useFocusStore } from '../store/focusStore';
 import { DEFAULT_ACADEMIC_SETTINGS, isAcademic, subjectResult, requiredGrade, fmtGrade, normGrade } from '../utils/academic';
@@ -61,7 +62,7 @@ export function useAllGoals() {
     }
 
     // ── Finances (envelopes / dedicated account / net worth) ──
-    for (const g of useAccountingStore.getState().getGoalRows()) {
+    for (const g of FINANCE_PAUSED ? [] : useAccountingStore.getState().getGoalRows()) { // Patrimoine paused
       out.push({
         key: `f-${g.id}`, domain: 'finance', title: g.name,
         progress: Math.round(g.progress ?? 0),

@@ -401,6 +401,7 @@ export default {
   "Tout ce que tu as noté, sur une seule ligne du temps.": "Everything you logged, on a single timeline.",
   "Tout est fait — protège ta série demain.": "All done — keep your streak going tomorrow.",
   "Tout reste modifiable plus tard. Études, Santé, Finances, Habitudes et Objectifs sont toujours là.": "Everything can be changed later. Studies, Health, Finances, Habits and Goals are always there.",
+  "Tout reste modifiable plus tard. Études, Santé, Habitudes et Objectifs sont toujours là.": "Everything can be changed later. Studies, Health, Habits and Goals are always there.",
   "Tout se corrige, même pour un jour passé. Une suppression s’annule, et la corbeille garde 30 jours. Le « ? » en haut explique chaque écran.": "Everything can be corrected, even for a past day. A deletion can be undone, and the trash keeps things for 30 days. The “?” at the top explains each screen.",
   "Toute ta semaine, jour par jour : cours, habitudes, évaluations, échéances, sport.": "Your whole week, day by day: classes, habits, assessments, payments due, sport.",
   "Toutes tes habitudes du jour sont faites.": "All your habits for today are done.",

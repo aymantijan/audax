@@ -4,7 +4,7 @@ import { useLearningStore } from '../store/learningStore';
 import { useReadingsStore } from '../store/readingsStore';
 import { useCreativeStore } from '../store/creativeStore';
 import { SKILL_MAP } from '../utils/constants';
-import { MODULES, POLES, isModuleEnabled } from './navigation';
+import { MODULES, POLES, isModuleEnabled, FINANCE_PAUSED } from './navigation';
 
 // Reads every store via `.getState()` — a one-shot imperative snapshot, NOT a
 // hook subscription — so this is safe to call on every keystroke without
@@ -17,7 +17,7 @@ import { MODULES, POLES, isModuleEnabled } from './navigation';
 export function buildSearchIndex() {
   const items = [];
 
-  const journal = useAccountingStore.getState().journal;
+  const journal = FINANCE_PAUSED ? [] : useAccountingStore.getState().journal; // Patrimoine paused
   for (const e of journal.slice(-300)) {
     items.push({ id: `je-${e.id}`, domain: 'Finance', label: e.label || e.ref, sub: `${e.date} · ${e.ref || ''}`, to: '/finance?tab=journal' });
   }
@@ -57,7 +57,7 @@ export function buildSearchIndex() {
 // Actions deep-link to the page that owns the form (see QuickAdd.jsx).
 const ACTIONS = [
   { id: 'act-today', label: 'Pointer mes cours et cocher mes habitudes', to: '/today' },
-  { id: 'act-expense', label: 'Noter une dépense ou un revenu', to: '/finance?quickadd=journal' },
+  ...(FINANCE_PAUSED ? [] : [{ id: 'act-expense', label: 'Noter une dépense ou un revenu', to: '/finance?quickadd=journal' }]),
   { id: 'act-workout', label: 'Enregistrer une séance de sport', to: '/health?quickadd=workout' },
   { id: 'act-habit', label: 'Créer une habitude', to: '/habits?new=1' },
   { id: 'act-checkin', label: 'Faire mon check-in du jour', to: '/habits?checkin=1' },

@@ -26,6 +26,7 @@ export function moduleNudges({ user, counts = {}, habitNames = [], now = Date.no
 
   for (const hint of HABIT_HINTS) {
     if (!habitNames.some((n) => hint.re.test(n))) continue;
+    if (MODULES[hint.module]?.paused) continue; // paused section (Finances): never suggested
     const enabled = isModuleEnabled(user, hint.module);
     if (enabled && (counts[hint.countKey] || 0) > 0) continue; // already used
     const id = `try-${hint.module}`;

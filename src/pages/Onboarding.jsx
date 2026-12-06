@@ -8,7 +8,7 @@ import { useHealthStore } from '../store/healthStore';
 import { HABIT_TEMPLATES } from '../utils/habit-templates';
 import { CURRENCIES } from '../utils/currency';
 import { AIMS, SITUATIONS, COUNTRIES, GOAL_TEMPLATES, buildOnboardingPlan, guessCountry } from '../utils/onboarding-plan';
-import { MODULES, POLES, isModuleEnabled } from '../utils/navigation';
+import { MODULES, POLES, isModuleEnabled, FINANCE_PAUSED } from '../utils/navigation';
 import { Button, Card, Field, Input, Select } from '../components/common/ui';
 import { t } from '../i18n';
 
@@ -122,7 +122,7 @@ export default function Onboarding() {
             <h1 className="text-2xl font-bold mb-1">{t('Bienvenue, {name}.', { name: user?.name })}</h1>
             <p className="text-mute text-sm mb-5">{t('Qu’est-ce que tu veux améliorer ? Choisis autant de réponses que tu veux.')}</p>
             <div className="flex flex-wrap gap-2">
-              {AIMS.map((a) => (
+              {AIMS.filter((a) => !(FINANCE_PAUSED && a.key === 'money')).map((a) => (
                 <Chip key={a.key} active={aims.includes(a.key)} onClick={() => setAims((l) => toggleIn(l, a.key))}>{t(a.label)}</Chip>
               ))}
             </div>
@@ -145,9 +145,11 @@ export default function Onboarding() {
               <Field label={t('Pays')}>
                 <Select value={country} onChange={(e) => pickCountry(e.target.value)} options={COUNTRIES.map((c) => ({ value: c.key, label: t(c.label) }))} />
               </Field>
-              <Field label={t('Devise')} hint={t('Celle de tes comptes. Modifiable plus tard dans Finances.')}>
-                <Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={currencyOptions} />
-              </Field>
+              {!FINANCE_PAUSED && ( // Patrimoine paused: the currency still follows the country, silently
+                <Field label={t('Devise')} hint={t('Celle de tes comptes. Modifiable plus tard dans Finances.')}>
+                  <Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={currencyOptions} />
+                </Field>
+              )}
             </div>
             <div className="flex gap-3 mt-6">
               <Button variant="secondary" className="flex-1" onClick={() => setStep(0)}>{t('Retour')}</Button>
@@ -161,7 +163,7 @@ export default function Onboarding() {
         {step === 2 && modules && (
           <Card>
             <h1 className="text-2xl font-bold mb-1 flex items-center gap-2"><Sparkles size={20} className="text-accent" /> {t('Voici ce que je te propose')}</h1>
-            <p className="text-mute text-sm mb-5">{t('Tout reste modifiable plus tard. Études, Santé, Finances, Habitudes et Objectifs sont toujours là.')}</p>
+            <p className="text-mute text-sm mb-5">{FINANCE_PAUSED ? t('Tout reste modifiable plus tard. Études, Santé, Habitudes et Objectifs sont toujours là.') : t('Tout reste modifiable plus tard. Études, Santé, Finances, Habitudes et Objectifs sont toujours là.')}</p>
 
             <section className="mb-5">
               <h2 className="text-xs text-mute uppercase tracking-wide mb-2">{t('Modules en plus')}</h2>

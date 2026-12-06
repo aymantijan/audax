@@ -401,6 +401,7 @@ export default {
   "Tout ce que tu as noté, sur une seule ligne du temps.": "Todo lo que anotaste, en una sola línea de tiempo.",
   "Tout est fait — protège ta série demain.": "Todo hecho: protege tu racha mañana.",
   "Tout reste modifiable plus tard. Études, Santé, Finances, Habitudes et Objectifs sont toujours là.": "Todo se puede cambiar más tarde. Estudios, Salud, Finanzas, Hábitos y Objetivos siempre están ahí.",
+  "Tout reste modifiable plus tard. Études, Santé, Habitudes et Objectifs sont toujours là.": "Todo se puede cambiar más tarde. Estudios, Salud, Hábitos y Objetivos siempre están ahí.",
   "Tout se corrige, même pour un jour passé. Une suppression s’annule, et la corbeille garde 30 jours. Le « ? » en haut explique chaque écran.": "Todo se puede corregir, incluso un día pasado. Un borrado se deshace y la papelera guarda 30 días. El «?» de arriba explica cada pantalla.",
   "Toute ta semaine, jour par jour : cours, habitudes, évaluations, échéances, sport.": "Toda tu semana, día a día: clases, hábitos, evaluaciones, pagos, deporte.",
   "Toutes tes habitudes du jour sont faites.": "Todos tus hábitos del día están hechos.",

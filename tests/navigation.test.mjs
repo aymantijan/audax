@@ -8,7 +8,8 @@ test('every URL lands in the right section', () => {
   assert.equal(poleOfPath('/goals').key, 'today');
   assert.equal(poleOfPath('/learning/course/abc').key, 'etudes');
   assert.equal(poleOfPath('/learning/readings/library').key, 'etudes');
-  assert.equal(poleOfPath('/finance').key, 'patrimoine');
+  assert.equal(poleOfPath('/finance'), null); // Patrimoine paused (2026-12-06): out of the menus
+  assert.equal(isModuleEnabled({}, 'finance'), false);
   assert.equal(poleOfPath('/trading/account/1'), null); // removed module
   assert.equal(poleOfPath('/businesses/x'), null); // removed module
   assert.equal(poleOfPath('/health').key, 'sante');

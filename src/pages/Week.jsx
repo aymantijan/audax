@@ -9,6 +9,9 @@ import { buildWeek, mondayOf, addDaysKey } from '../utils/week-view';
 import { periodOf } from '../utils/objectives';
 import { todayKey, fmtMAD } from '../utils/formatters';
 import { Card, EmptyState } from '../components/common/ui';
+import { FINANCE_PAUSED } from '../utils/navigation';
+
+const NO_ECHEANCES = [];
 
 const dayTitle = (key) => { const s = new Date(`${key}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); };
 
@@ -23,7 +26,8 @@ export default function Week() {
   const toggleHabit = useHabitStore((s) => s.toggleHabit);
   const courses = useLearningStore((s) => s.courses);
   const academic = useLearningStore((s) => s.academic);
-  const echeances = useAccountingStore((s) => s.echeances);
+  const allEcheances = useAccountingStore((s) => s.echeances);
+  const echeances = FINANCE_PAUSED ? NO_ECHEANCES : allEcheances; // Patrimoine paused
   const workouts = useHealthStore((s) => s.workouts);
   const appointments = useHealthStore((s) => s.appointments);
 
