@@ -86,7 +86,7 @@ function WeekCard({ sessions, today, settings }) {
           return (
             <div key={d.date} className="flex-1 flex flex-col items-center gap-1" title={`${d.date} · ${fmtMinutes(d.minutes)}`}>
               <div className="w-full rounded-md" style={{ height: h, background: d.minutes ? (isToday ? 'var(--accent-primary)' : tint('var(--accent-primary)', 55)) : 'var(--border)' }} />
-              <span className={`text-[0.6875rem] ${isToday ? 'text-accent font-semibold' : 'text-mute'}>{DAY_LETTER[new Date(d.date + 'T12:00:00').getDay()]}</span>
+              <span className={`text-[0.6875rem] ${isToday ? 'text-accent font-semibold' : 'text-mute'}`}>{DAY_LETTER[new Date(d.date + 'T12:00:00').getDay()]}</span>
             </div>
           );
         })}
