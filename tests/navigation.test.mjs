@@ -13,6 +13,7 @@ test('every URL lands in the right section', () => {
   assert.equal(poleOfPath('/trading/account/1'), null); // removed module
   assert.equal(poleOfPath('/businesses/x'), null); // removed module
   assert.equal(poleOfPath('/health').key, 'sante');
+  assert.equal(poleOfPath('/habits').key, 'habitudes');
   assert.equal(poleOfPath('/settings'), null);
 });
 

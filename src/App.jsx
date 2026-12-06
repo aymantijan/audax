@@ -190,6 +190,7 @@ export default function App() {
         <Route path="/urgence" element={<Emergency />} />
         {/* Section home redirects directly to its main page */}
         <Route path="/etudes" element={<Navigate to="/learning" replace />} />
+        <Route path="/habitudes" element={<Navigate to="/habits" replace />} />
         <Route path="/patrimoine/*" element={<Navigate to="/today" replace />} />
         <Route path="/sante" element={<Navigate to="/health" replace />} />
         <Route path="/aujourdhui" element={<Navigate to="/today" replace />} />

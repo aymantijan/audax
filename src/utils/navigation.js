@@ -38,9 +38,10 @@ export const MODULES = {
 export const FINANCE_PAUSED = !!MODULES.finance.paused;
 
 export const POLES = [
+  { key: 'habitudes', label: 'Habitudes', short: 'Habitudes', home: '/habits', icon: Flame, blurb: 'Routines et régularité', modules: ['habits'] },
   { key: 'etudes', label: 'Études & savoir', short: 'Études', home: '/learning', icon: GraduationCap, blurb: 'Apprendre et créer', modules: ['learning', 'readings', 'skills', 'creative'] },
   { key: 'sante', label: 'Santé', short: 'Santé', home: '/health', icon: HeartPulse, blurb: 'Corps et énergie', modules: ['health'] },
-  { key: 'today', label: 'Aujourd’hui', short: 'Aujourd’hui', home: '/today', icon: Sun, blurb: 'Le centre de pilotage', modules: ['today', 'week', 'goals', 'habits', 'focus', 'timeline', 'challenges'] },
+  { key: 'today', label: 'Aujourd’hui', short: 'Aujourd’hui', home: '/today', icon: Sun, blurb: 'Le centre de pilotage', modules: ['today', 'week', 'goals', 'focus', 'timeline', 'challenges'] },
 ];
 
 // Paused sections: kept for a later return, out of every menu.
@@ -48,10 +49,9 @@ export const PAUSED_POLES = [
   { key: 'patrimoine', label: 'Patrimoine', short: 'Patrimoine', home: '/finance', icon: Wallet, blurb: 'Argent et investissements', modules: ['finance'] },
 ];
 
-// Desktop reads left to right from Aujourd'hui; the phone bar puts
-// Aujourd'hui in the raised middle slot (see MobileTabBar).
-export const DESKTOP_POLES = ['today', 'etudes', 'sante'];
-export const MOBILE_POLES = ['etudes', 'today', 'sante'];
+// Same order on desktop and phone (four sections).
+export const DESKTOP_POLES = ['today', 'habitudes', 'sante', 'etudes'];
+export const MOBILE_POLES = DESKTOP_POLES;
 
 export const poleByKey = (key) => POLES.find((p) => p.key === key);
 
