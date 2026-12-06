@@ -60,7 +60,9 @@ export default function Learning() {
         </div>
       </div>
       <SegmentedTabs tabs={tabs} value={tab.key} onChange={(k) => setParams(k === ordered[0].key ? {} : { tab: k }, { replace: true })} />
-      <Active />
+      <div key={tab.key} className="animate-in">
+        <Active />
+      </div>
     </div>
   );
 }

@@ -21,16 +21,16 @@ export default function PoleSubNav() {
   const onHome = location.pathname === pole.home;
 
   return (
-    <div className="sticky top-16 z-40 border-b border-line bg-base/95 backdrop-blur-sm">
-      <div className="max-w-7xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto py-2 [scrollbar-width:none]" role="navigation" aria-label={t(pole.label)}>
+    <div className="sticky top-16 z-40 border-b border-line glass-bar">
+      <div className="max-w-7xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="navigation" aria-label={t(pole.label)}>
         {entries.map((e) => {
-          const active = e.key === '__home' ? onHome : current === e.key && !onHome;
+          const active = e.key === '__home' ? onHome : current === e.key && (!hasHome || !onHome);
           return (
             <Link
               key={e.key}
               to={e.to}
               aria-current={active ? 'page' : undefined}
-              className={`ui-btn shrink-0 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${active ? 'border-accent text-accent bg-accent/10' : 'border-line text-mute hover:text-ink'}`}
+              className={`ui-btn btn-press shrink-0 flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${active ? 'border-accent/50 text-accent bg-accent/10 font-semibold' : 'border-line text-mute hover:text-ink font-medium'}`}
             >
               <e.icon size={14} />
               {e.key === '__home' ? e.label : t(e.label)}

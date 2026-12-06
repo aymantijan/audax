@@ -1,5 +1,5 @@
 import { useMemo, useState, lazy, Suspense } from 'react';
-import { Droplets, Plus, SlidersHorizontal, Wallet, Zap } from 'lucide-react';
+import { Droplets, Moon, Plus, SlidersHorizontal, Smile, Wallet, Zap } from 'lucide-react';
 import { useHabitStore } from '../../store/habitStore';
 import { useHealthStore } from '../../store/healthStore';
 import { useAccountingStore } from '../../store/accountingStore';
@@ -10,9 +10,9 @@ import { Button, Card, playSeal } from '../common/ui';
 const QuickEntryModal = lazy(() => import('../finance/QuickEntryModal'));
 
 const QUICK_STATES = [
-  { key: 'tired', emoji: '😴', label: 'Fatigué', sub: 'Sommeil court', energy: 4, sleepHours: 6, sleepScore: 5, stress: 6 },
-  { key: 'good', emoji: '🙂', label: 'Normal', sub: 'Journée classique', energy: 7, sleepHours: 7.5, sleepScore: 7, stress: 3 },
-  { key: 'great', emoji: '⚡', label: 'En forme', sub: 'Bien reposé', energy: 9, sleepHours: 8, sleepScore: 9, stress: 2 },
+  { key: 'tired', Icon: Moon, color: 'var(--domain-learning)', label: 'Fatigué', sub: 'Sommeil court', energy: 4, sleepHours: 6, sleepScore: 5, stress: 6 },
+  { key: 'good', Icon: Smile, color: 'var(--domain-habits)', label: 'Normal', sub: 'Journée classique', energy: 7, sleepHours: 7.5, sleepScore: 7, stress: 3 },
+  { key: 'great', Icon: Zap, color: 'var(--domain-health)', label: 'En forme', sub: 'Bien reposé', energy: 9, sleepHours: 8, sleepScore: 9, stress: 2 },
 ];
 
 export function QuickCheckinPresets({ today, onOpenFull }) {
@@ -36,18 +36,26 @@ export function QuickCheckinPresets({ today, onOpenFull }) {
   return (
     <div className="space-y-2.5">
       <div className="grid grid-cols-3 gap-2">
-        {QUICK_STATES.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            onClick={(e) => pick(p, e)}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-line bg-surface px-2.5 py-2.5 text-center hover:border-accent hover:bg-card transition-colors cursor-pointer"
-          >
-            <span className="text-lg leading-none">{p.emoji}</span>
-            <span className="text-xs font-semibold text-ink mt-1">{p.label}</span>
-            <span className="text-[0.6875rem] text-mute">{p.sub}</span>
-          </button>
-        ))}
+        {QUICK_STATES.map((p) => {
+          const { Icon, color } = p;
+          return (
+            <button
+              key={p.key}
+              type="button"
+              onClick={(e) => pick(p, e)}
+              className="btn-press flex flex-col items-center justify-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-2.5 text-center hover:border-accent hover:bg-card hover:-translate-y-0.5 transition-all cursor-pointer"
+            >
+              <span
+                className="w-8 h-8 rounded-full flex items-center justify-center"
+                style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+              >
+                <Icon size={16} />
+              </span>
+              <span className="text-xs font-semibold text-ink mt-0.5">{p.label}</span>
+              <span className="text-[0.6875rem] text-mute">{p.sub}</span>
+            </button>
+          );
+        })}
       </div>
       <div className="flex items-center justify-between text-xs text-mute pt-0.5">
         <span>1 toucher pour noter ta forme du matin</span>
@@ -72,33 +80,43 @@ export function QuickWaterBar({ today }) {
     () => (waterLogs || []).filter((w) => w.date === today).reduce((a, w) => a + (Number(w.amountMl) || 0), 0),
     [waterLogs, today]
   );
-  const targetL = ((waterTargetMl || 2000) / 1000).toFixed(1).replace('.0', '');
+  const targetMl = waterTargetMl || 2000;
+  const targetL = (targetMl / 1000).toFixed(1).replace('.0', '');
   const currentL = (todayMl / 1000).toFixed(2).replace(/\.?0+$/, '');
+  const pct = Math.min(100, Math.round((todayMl / targetMl) * 100));
 
   return (
-    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2">
-      <div className="flex items-center gap-2 min-w-0">
-        <Droplets size={16} className={todayMl >= (waterTargetMl || 2000) ? 'text-good shrink-0' : 'text-accent shrink-0'} />
-        <span className="text-xs text-ink font-medium truncate">
-          Eau : <b className="font-data">{todayMl ? `${currentL} L` : '0 L'}</b>
-          <span className="text-mute"> / {targetL} L</span>
-        </span>
+    <div className="mt-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Droplets size={16} className={todayMl >= targetMl ? 'text-good shrink-0' : 'text-accent shrink-0'} />
+          <span className="text-xs text-ink font-medium truncate">
+            Eau : <b className="font-data">{todayMl ? `${currentL} L` : '0 L'}</b>
+            <span className="text-mute"> / {targetL} L</span>
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => { playSeal(e.currentTarget); logWater(250, today); }}
+            className="ui-btn btn-press rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent cursor-pointer"
+          >
+            + 250 ml
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { playSeal(e.currentTarget); logWater(500, today); }}
+            className="ui-btn btn-press rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-mute hover:text-ink hover:border-accent cursor-pointer"
+          >
+            + 500 ml
+          </button>
+        </div>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={(e) => { playSeal(e.currentTarget); logWater(250, today); }}
-          className="ui-btn rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:border-accent cursor-pointer"
-        >
-          + 250 ml
-        </button>
-        <button
-          type="button"
-          onClick={(e) => { playSeal(e.currentTarget); logWater(500, today); }}
-          className="ui-btn rounded-lg border border-line bg-card px-2.5 py-1 text-xs font-semibold text-mute hover:text-ink hover:border-accent cursor-pointer"
-        >
-          + 500 ml
-        </button>
+      <div className="h-1.5 w-full rounded-full bg-card overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all duration-300"
+          style={{ width: `${pct}%`, background: todayMl >= targetMl ? 'var(--success)' : 'var(--domain-health)' }}
+        />
       </div>
     </div>
   );

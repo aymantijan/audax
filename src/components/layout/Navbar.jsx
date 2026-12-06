@@ -34,7 +34,7 @@ function ProfileMenu({ user, theme, onToggleTheme, onLogout }) {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-2 w-56 bg-card border border-line rounded-xl shadow-2xl z-50 py-1.5" role="menu">
+          <div className="animate-in absolute right-0 mt-2 w-56 bg-card border border-line rounded-xl shadow-2xl z-50 py-1.5" role="menu">
             <div className="px-3.5 py-2 text-xs text-mute border-b border-line mb-1 truncate">{user?.name}</div>
             <NavLink to="/settings" role="menuitem" onClick={() => setOpen(false)} className={({ isActive }) => `${item} ${isActive ? 'text-accent' : 'text-ink hover:bg-line/40'}`}>
               <Settings size={16} /> {t('Paramètres')}
@@ -104,7 +104,7 @@ export default function Navbar() {
                 key={key}
                 to={pole.home}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active ? 'text-accent bg-accent/10' : 'text-mute hover:text-ink hover:bg-card'}`}
+                className={`btn-press flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active ? 'text-accent bg-accent/10' : 'text-mute hover:text-ink hover:bg-card'}`}
               >
                 <pole.icon size={16} />
                 <span className="hidden lg:inline">{t(pole.label)}</span>

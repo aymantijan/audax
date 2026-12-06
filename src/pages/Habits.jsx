@@ -8,7 +8,7 @@ import { habitStreak, habitCompliance, isHabitShownOn, weeklyProgress, streakUni
 import { checkBurnoutTriggers } from '../utils/burnout';
 import { HABIT_CATEGORIES, HABIT_MOMENTS, WEEKDAYS } from '../utils/constants';
 import { todayKey, dateKey, fmtDate } from '../utils/formatters';
-import { Card, Button, Modal, EmptyState, ProgressBar, playSeal } from '../components/common/ui';
+import { Card, Button, Modal, EmptyState, ProgressBar, ProgressRing, playSeal } from '../components/common/ui';
 import BadgeList from '../components/common/BadgeList';
 import ScheduleEventModal from '../components/common/ScheduleEventModal';
 import { tooltipStyle } from '../components/common/chart-theme';
@@ -64,6 +64,11 @@ export default function Habits() {
   const bestStreak = useMemo(() => active.map((h) => ({ h, s: habitStreak(h.id, logs, today, h) })).sort((a, b) => b.s - a.s)[0], [active, logs, today]);
   const dayLog = energyLogs.find((l) => l.date === date);
   const missedMandatory = !isPast ? dayList.filter((h) => h.mandatory && !isDone(h, today)) : [];
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(date + 'T12:00:00');
+    d.setDate(d.getDate() - (6 - i));
+    return dateKey(d);
+  }), [date]);
 
   const groups = HABIT_MOMENTS.map((m) => ({ ...m, items: dayList.filter((h) => (h.moment || 'any') === m.value) })).filter((g) => g.items.length);
 
@@ -108,16 +113,17 @@ export default function Habits() {
       )}
 
       {/* Hero */}
-      <div className="rounded-2xl border border-line p-5" style={{ background: `linear-gradient(135deg, ${tint('var(--accent-primary)', 10)}, var(--bg-tertiary) 60%)` }}>
+      <div className="rounded-2xl border border-line p-5 card-surface animate-in" style={{ background: `linear-gradient(135deg, ${tint('var(--accent-primary)', 10)}, var(--bg-tertiary) 60%)` }}>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
           <div className="flex items-center gap-4">
-            <div className="relative w-20 h-20 shrink-0">
-              <svg viewBox="0 0 36 36" className="w-20 h-20 -rotate-90">
-                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--border)" strokeWidth="3.5" />
-                <circle cx="18" cy="18" r="15.5" fill="none" stroke={pct === 100 ? 'var(--success)' : 'var(--accent-primary)'} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 97.4} 97.4`} />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-lg font-bold text-ink tabular-nums">{doneCount}/{countable.length}</span></div>
-            </div>
+            <ProgressRing
+              value={doneCount}
+              max={countable.length || 1}
+              size={76}
+              stroke={6}
+              color={pct === 100 && countable.length ? 'var(--success)' : 'var(--accent-primary)'}
+              label={`${doneCount}/${countable.length}`}
+            />
             <div>
               <div className="text-sm font-semibold text-ink">{isPast ? fmtDate(date) : 'Aujourd’hui'}</div>
               <div className="text-xs text-mute">{pct === 100 && countable.length ? 'Journée parfaite 🎉' : `${countable.length - doneCount} restante(s)`}</div>
@@ -125,11 +131,11 @@ export default function Habits() {
           </div>
           <div className="rounded-xl bg-card/70 border border-line px-4 py-3">
             <div className="text-xs uppercase tracking-wide text-mute">Régularité 7 jours</div>
-            <div className="text-xl font-bold tabular-nums" style={{ color: compliance.total ? (compliance.rate >= 0.8 ? 'var(--success)' : compliance.rate >= 0.5 ? 'var(--warning)' : 'var(--error)') : undefined }}>{compliance.total ? `${Math.round(compliance.rate * 100)} %` : '—'}</div>
+            <div className="text-xl font-bold font-data tabular-nums" style={{ color: compliance.total ? (compliance.rate >= 0.8 ? 'var(--success)' : compliance.rate >= 0.5 ? 'var(--warning)' : 'var(--error)') : undefined }}>{compliance.total ? `${Math.round(compliance.rate * 100)} %` : '—'}</div>
           </div>
           <div className="rounded-xl bg-card/70 border border-line px-4 py-3">
             <div className="text-xs uppercase tracking-wide text-mute">Meilleure série en cours</div>
-            <div className="text-xl font-bold tabular-nums flex items-center gap-1" style={{ color: bestStreak?.s ? 'var(--warning)' : undefined }}><Flame size={17} />{bestStreak?.s || 0} {bestStreak ? streakUnit(bestStreak.h) : 'j'}</div>
+            <div className="text-xl font-bold font-data tabular-nums flex items-center gap-1" style={{ color: bestStreak?.s ? 'var(--domain-habits)' : undefined }}><Flame size={17} />{bestStreak?.s || 0} {bestStreak ? streakUnit(bestStreak.h) : 'j'}</div>
             <div className="text-xs text-mute truncate">{bestStreak?.s ? bestStreak.h.name : 'coche une habitude'}</div>
           </div>
           <button onClick={() => setCheckinOpen(true)} className="text-left rounded-xl bg-card/70 border border-line px-4 py-3 hover:border-accent cursor-pointer transition-colors">
@@ -190,7 +196,7 @@ export default function Habits() {
                         <div key={h.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${done ? 'border-good/40' : 'border-line bg-surface'}`} style={{ ...(done ? { background: tint('var(--success)', 8) } : {}), marginLeft: depth ? depth * 18 : undefined }}>
                           {depth > 0 && <CornerDownRight size={14} className="text-mute -ml-1 shrink-0" />}
                           <button type="button" onClick={(e) => { if (!done && !h.source) playSeal(e.currentTarget); toggleHabit(h.id, date); }} title={h.source ? 'Suivi automatique' : done ? 'Décocher' : 'Fait'} aria-label={`${done ? 'Décocher' : 'Cocher'} ${h.name}`}
-                            className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${h.source ? 'cursor-default' : 'cursor-pointer'} ${done ? 'bg-good border-good text-on-accent' : isJoker ? 'border-accent2 text-accent2' : 'border-line hover:border-accent'}`}>
+                            className={`btn-press w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${h.source ? 'cursor-default' : 'cursor-pointer'} ${done ? 'bg-good border-good text-on-accent' : isJoker ? 'border-accent2 text-accent2' : 'border-line hover:border-accent'}`}>
                             {done ? <Check size={16} strokeWidth={3} /> : isJoker ? <Snowflake size={14} /> : h.source ? <Zap size={13} className="text-mute" /> : null}
                           </button>
                           <div className="min-w-0 flex-1">
@@ -203,11 +209,37 @@ export default function Habits() {
                               {h.source && <span className="text-accent">· auto ({sourceMeta(h.source)?.section})</span>}
                               {isJoker && <span style={{ color: 'var(--accent-secondary)' }}>· {log.pause ? 'en pause' : 'joker'}</span>}
                             </div>
+                            <div className="flex sm:hidden items-center gap-1 mt-1.5" aria-label="7 derniers jours">
+                              {last7.map((d) => {
+                                const dDone = isDone(h, d);
+                                const dJok = isJokerDay(h, d);
+                                return (
+                                  <span
+                                    key={d}
+                                    title={fmtDate(d)}
+                                    className={`w-2 h-2 rounded-full ${dDone ? 'bg-good' : dJok ? 'bg-accent2/70' : 'bg-line'} ${d === date ? 'ring-2 ring-accent/40' : ''}`}
+                                  />
+                                );
+                              })}
+                            </div>
                             {h.kind === 'quantity' && <QuantityControl h={h} value={Number(log?.value) || 0} date={date} />}
                           </div>
-                          <div className="hidden sm:block w-24 shrink-0">
-                            <div className="flex items-center justify-end gap-1 text-xs font-semibold" style={{ color: streak ? 'var(--warning)' : 'var(--text-secondary)' }}><Flame size={12} /> {streak} {streakUnit(h)}</div>
-                            {target > 0 && <div className="mt-1"><ProgressBar value={Math.min(100, (streak / target) * 100)} height={3} color={streak >= target ? 'var(--success)' : 'var(--warning)'} /><div className="text-[0.6875rem] text-mute text-right mt-0.5">objectif {target} {streakUnit(h)}</div></div>}
+                          <div className="hidden sm:flex flex-col items-end gap-1 w-28 shrink-0">
+                            <div className="flex items-center justify-end gap-1 text-xs font-semibold font-data" style={{ color: streak ? 'var(--domain-habits)' : 'var(--text-secondary)' }}><Flame size={12} /> {streak} {streakUnit(h)}</div>
+                            <div className="flex items-center gap-1" aria-label="7 derniers jours">
+                              {last7.map((d) => {
+                                const dDone = isDone(h, d);
+                                const dJok = isJokerDay(h, d);
+                                return (
+                                  <span
+                                    key={d}
+                                    title={fmtDate(d)}
+                                    className={`w-2 h-2 rounded-full ${dDone ? 'bg-good' : dJok ? 'bg-accent2/70' : 'bg-line'} ${d === date ? 'ring-2 ring-accent/40' : ''}`}
+                                  />
+                                );
+                              })}
+                            </div>
+                            {target > 0 && <div className="w-24"><ProgressBar value={Math.min(100, (streak / target) * 100)} height={3} color={streak >= target ? 'var(--success)' : 'var(--domain-habits)'} /><div className="text-[0.6875rem] text-mute text-right mt-0.5">objectif {target} {streakUnit(h)}</div></div>}
                           </div>
                           <div className="flex items-center shrink-0">
                             {canJoker && <button aria-label={`Utiliser un joker (${jokersLeft(h.id, date)} restant(s) ce mois-ci)`} className="ui-icon-btn inline-flex items-center justify-center p-1.5 text-mute hover:text-accent2 cursor-pointer" onClick={() => useJoker(h.id, date)} title={`Utiliser un joker (${jokersLeft(h.id, date)} restant(s) ce mois-ci)`}><Snowflake size={13} /></button>}

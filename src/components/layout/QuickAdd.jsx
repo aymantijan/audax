@@ -20,8 +20,8 @@ export default function QuickAdd() {
         <button
           onClick={() => setOpen(true)}
           aria-label="Noter quelque chose"
-          className="ui-icon-btn rounded-full flex items-center justify-center shadow-xl cursor-pointer"
-          style={{ width: 52, height: 52, background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}
+          className="ui-icon-btn btn-press rounded-full flex items-center justify-center bg-accent text-on-accent shadow-lg hover:scale-105 cursor-pointer"
+          style={{ width: 52, height: 52 }}
         >
           <Plus size={22} className="text-on-accent" />
         </button>

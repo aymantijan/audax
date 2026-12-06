@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CheckCircle2, Circle, HeartPulse,
+  Check, HeartPulse,
   BookOpen, Flame, Sparkles, Receipt, ChevronRight, Timer, Palette,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -16,7 +16,7 @@ import { useReadingsStore } from '../store/readingsStore';
 import { habitStreak, isHabitShownOn, streakUnit } from '../utils/calculations';
 import { calculateCourseProgress } from '../utils/course-progress';
 import { todayKey, fmtDate, fmtMAD } from '../utils/formatters';
-import { Card, Button, Badge, EmptyState, playSeal } from '../components/common/ui';
+import { Card, Button, Badge, EmptyState, ProgressRing, playSeal } from '../components/common/ui';
 import { NextClassBanner } from '../components/learning/Attendance';
 import BriefingCard from '../components/today/BriefingCard';
 import { arrangeCards } from '../utils/today-layout';
@@ -127,9 +127,11 @@ export default function Today() {
                       type="button"
                       aria-label={done ? t('Décocher {name}', { name: h.name }) : t('Cocher {name}', { name: h.name })}
                       onClick={(e) => { if (!done) playSeal(e.currentTarget); toggleHabit(h.id, today); }}
-                      className="ui-icon-btn shrink-0 rounded-full flex items-center justify-center cursor-pointer text-accent"
+                      className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 btn-press transition-colors cursor-pointer ${
+                        done ? 'bg-accent border-accent text-on-accent' : 'border-line bg-card hover:border-accent'
+                      }`}
                     >
-                      {done ? <CheckCircle2 size={20} className="text-good" /> : <Circle size={20} className="text-mute" />}
+                      {done && <Check size={14} strokeWidth={2.75} />}
                     </button>
                     <div className="flex-1 min-w-0">
                       <div className={`text-sm font-medium ${done ? 'line-through text-mute' : 'text-ink'}`}>{h.name}</div>
@@ -141,7 +143,7 @@ export default function Today() {
                     </div>
                     {streak > 0 && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-card border border-line px-2 py-0.5 text-xs font-data text-mute shrink-0">
-                        <Flame size={12} className={streak >= 3 ? 'text-warn' : 'text-mute'} />
+                        <Flame size={12} style={{ color: streak >= 3 ? 'var(--domain-habits)' : undefined }} />
                         {streak} {t(streakUnit(h))}
                       </span>
                     )}
@@ -153,7 +155,7 @@ export default function Today() {
             <EmptyState>{t('Aucune habitude programmée aujourd’hui.')}</EmptyState>
           )}
           {allHabitsDone && (
-            <div className="mt-3 flex items-center gap-2 text-sm text-good">
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-good/30 bg-good/10 px-3.5 py-2 text-sm font-medium text-good animate-in">
               <Sparkles size={15} /> {t('Tout est fait — protège ta série demain.')}
             </div>
           )}
@@ -326,8 +328,8 @@ export default function Today() {
   const sideCards = ordered.filter((c) => SIDE_CARD_IDS.has(c.id));
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-6 max-w-6xl mx-auto animate-in">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{t('Bonjour, {name}', { name: user?.name })}</h1>
           <p className="text-mute text-sm mt-1">
@@ -337,7 +339,18 @@ export default function Today() {
             })()} — {t('ce qu’il te reste à faire aujourd’hui.')}
           </p>
         </div>
-        <OrganizeButton cards={cards} />
+        <div className="flex items-center gap-3">
+          {dueToday.length > 0 && (
+            <ProgressRing
+              value={doneToday.length}
+              max={dueToday.length}
+              size={56}
+              stroke={5}
+              label={`${doneToday.length}/${dueToday.length}`}
+            />
+          )}
+          <OrganizeButton cards={cards} />
+        </div>
       </div>
 
       {topCards.map((c) => <Fragment key={c.id}>{c.node}</Fragment>)}

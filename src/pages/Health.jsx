@@ -153,8 +153,8 @@ export default function Health() {
               key={sp.key}
               onClick={() => goSpace(sp)}
               aria-current={active ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-left transition-colors cursor-pointer ${
-                active ? 'bg-card text-ink shadow-sm ring-1 ring-line' : 'text-mute hover:bg-card/50 hover:text-ink'
+              className={`btn-press flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-left transition-colors cursor-pointer ${
+                active ? 'bg-card text-ink card-surface ring-1 ring-line/60' : 'text-mute hover:bg-card/50 hover:text-ink'
               }`}
             >
               <Icon size={16} className={active ? 'text-accent shrink-0' : 'shrink-0'} />
@@ -185,7 +185,9 @@ export default function Health() {
         </div>
       )}
 
-      <Active goTo={setPage} pendingPrompt={promptForActive} />
+      <div key={current.key} className="animate-in">
+        <Active goTo={setPage} pendingPrompt={promptForActive} />
+      </div>
     </div>
   );
 }

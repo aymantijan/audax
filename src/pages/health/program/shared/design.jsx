@@ -80,7 +80,7 @@ export function SectionHeader({ icon: Icon, title, subtitle, action }) {
 
 export function SegmentedTabs({ tabs, value, onChange }) {
   return (
-    <div className="flex gap-1 p-1 rounded-xl bg-surface border border-line overflow-x-auto">
+    <div className="flex gap-1 p-1 rounded-xl bg-surface border border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => {
         const Icon = t.icon;
         const active = value === t.key;
@@ -89,8 +89,8 @@ export function SegmentedTabs({ tabs, value, onChange }) {
             key={t.key}
             type="button"
             onClick={() => onChange(t.key)}
-            className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
-              active ? 'bg-card text-ink shadow-sm ring-1 ring-line' : 'text-mute hover:text-ink'
+            className={`btn-press flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+              active ? 'bg-card text-ink card-surface ring-1 ring-line/60' : 'text-mute hover:text-ink'
             }`}
           >
             {Icon && <Icon size={15} className={active ? 'text-accent' : ''} />}
