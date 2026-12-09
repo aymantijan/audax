@@ -81,10 +81,11 @@ export function createStoreSync({ name, store, transport, baseStore, serialize, 
     await loadBase();
     if (!row) return push(); // no server copy yet: seed it from this device
     const mine = local();
+    const localHasData = hasOwnData();
     let merged;
-    if (base) merged = merge3(base.data, mine, row.data); // offline / unsynced edits survive
-    else if (mergeOnFirstSync && firstTimeOnDevice && hasOwnData()) merged = mergeFirstSync(row.data, mine);
-    else merged = row.data; // device never synced this store: the server is the truth
+    if (base && !firstTimeOnDevice && localHasData) merged = merge3(base.data, mine, row.data); // offline / unsynced edits survive
+    else if (mergeOnFirstSync && firstTimeOnDevice && localHasData) merged = mergeFirstSync(row.data, mine);
+    else merged = row.data; // fresh/cleared localStorage or first sync: the server is the truth (never wipe cloud)
     apply(merged);
     await setBase({ version: row.version, data: row.data });
     if (!deepEqual(local(), row.data)) return push();

@@ -9,6 +9,8 @@ import { getApiKeyStatus, createOrRotateApiKey, revokeApiKey } from '../services
 import { isGoogleCalendarConfigured, connectGoogleCalendar, disconnectGoogleCalendar } from '../services/google-calendar';
 import { useGoogleCalendarStatus } from '../hooks/useGoogleCalendarStatus';
 import { useAuthStore } from '../store/authStore';
+import { storeByName } from '../store/registry';
+import { deepEqual } from '../utils/merge3';
 import { toast } from '../store/uiStore';
 import { markDataSeeded } from '../services/storage';
 import { OCCUPATION_SUGGESTIONS } from '../utils/occupations';
@@ -44,7 +46,19 @@ export default function SettingsPage() {
   useEffect(() => {
     let owner = null;
     try { owner = JSON.parse(localStorage.getItem('audax-data-owner') || 'null'); } catch { owner = null; }
-    if (owner) listBackups(owner).then(setSafetyCopies).catch(() => {});
+    if (!owner) return;
+    listBackups(owner)
+      .then((rows) => {
+        const nonEmpty = rows.filter((b) => {
+          if (!b?.data) return false;
+          const st = storeByName(b.name);
+          if (!st?.getInitialState) return true;
+          const init = Object.fromEntries(Object.entries(st.getInitialState()).filter(([, v]) => typeof v !== 'function'));
+          return !deepEqual(b.data, init);
+        });
+        setSafetyCopies(nonEmpty);
+      })
+      .catch(() => {});
   }, []);
   // Put back the local copy taken before the switch to the new sync (F2):
   // written into the stores' saved state, then the reload syncs it.

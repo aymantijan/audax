@@ -120,3 +120,34 @@ test('our own write echoing back through realtime is ignored, whatever the times
   unsub();
   assert.equal(applied, 0);
 });
+
+test('stale IndexedDB base with firstTimeOnDevice: true never wipes cloud data with empty local state', async () => {
+  const server = makeServer();
+  const persisted = new Map();
+  const A = makeDevice(server, persisted);
+  A.set(() => ({ courses: [{ id: 'c1', name: 'Corporate Finance' }] }));
+  await A.sync.initial(null);
+  assert.deepEqual(server.row.data.courses.map((c) => c.id), ['c1']);
+  A.sync.stop();
+
+  // Simulate localStorage cleared (empty store + firstTimeOnDevice: true) while IndexedDB still holds stale base.
+  const B = makeDevice(server, persisted);
+  await B.sync.initial(server.row, { firstTimeOnDevice: true });
+  assert.deepEqual(ids(B), ['c1']);
+  assert.deepEqual(server.row.data.courses.map((c) => c.id), ['c1']);
+});
+
+test('stale IndexedDB base with wiped empty localStorage never wipes cloud data even when firstTimeOnDevice is false', async () => {
+  const server = makeServer();
+  const persisted = new Map();
+  const A = makeDevice(server, persisted);
+  A.set(() => ({ courses: [{ id: 'c1', name: 'Habitudes' }, { id: 'c2', name: 'Santé' }] }));
+  await A.sync.initial(null);
+  A.sync.stop();
+
+  // Simulate browser wiping localStorage stores to initial defaults while IndexedDB base and seen flag survive.
+  const B = makeDevice(server, persisted);
+  await B.sync.initial(server.row, { firstTimeOnDevice: false });
+  assert.deepEqual(ids(B), ['c1', 'c2']);
+  assert.deepEqual(server.row.data.courses.map((c) => c.id).sort(), ['c1', 'c2']);
+});

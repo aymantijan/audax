@@ -169,20 +169,26 @@ export async function startCloudSync(userId) {
   // start this account from its defaults (its cloud rows are applied below).
   // The « Voir un exemple » profile (services/demo.js) counts as foreign too:
   // example data must never reach a real account.
+  const baseStore = baseStoreFor(userId);
   const owner = readLS(OWNER_KEY, null);
   const foreignLocal = (owner != null && owner !== userId) || !!useAuthStore.getState().user?.demo;
   if (foreignLocal) {
     // Not 'auth': the sign-up / sign-in flow has just written this account's profile there.
-    for (const { name, store } of REGISTRY) if (name !== 'auth' && store.getInitialState) store.setState(store.getInitialState(), true);
+    for (const { name, store } of REGISTRY) {
+      if (name !== 'auth' && store.getInitialState) store.setState(store.getInitialState(), true);
+      // Clear any stale IndexedDB sync base so reset local stores can NEVER be
+      // diffed as deletions against existing cloud rows during initial().
+      await baseStore.set(name, null);
+    }
+    try { localStorage.removeItem(seenKey(userId)); } catch { /* private mode */ }
     console.warn('[cloud-sync] local data belonged to another account — reset before syncing this one.');
   }
   writeLS(OWNER_KEY, userId);
-  const seen = new Set(readLS(seenKey(userId), []));
+  const seen = new Set(foreignLocal ? [] : readLS(seenKey(userId), []));
 
   // One engine per store: three-way merge with the last server version this
   // device saw (persisted in IndexedDB), conditional writes, single-flight
   // pushes. Edits made offline or on two devices at once are merged, not lost.
-  const baseStore = baseStoreFor(userId);
   const created = REGISTRY.map(({ name, store, mergeOnFirstSync }) => ({
     name,
     engine: createStoreSync({
