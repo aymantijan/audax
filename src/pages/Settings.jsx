@@ -4,6 +4,7 @@ import { Download, Upload, Cloud, CloudOff, Calendar, CalendarOff, Bell, BellOff
 import { isPushSupported, getPushSubscription, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../services/push';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
 import { listBackups } from '../services/sync-base-store';
+import { listCloudBackups, restoreCloudBackup } from '../services/cloud-backups';
 import { getSession } from '../services/auth-supabase';
 import { getApiKeyStatus, createOrRotateApiKey, revokeApiKey } from '../services/api-keys';
 import { isGoogleCalendarConfigured, connectGoogleCalendar, disconnectGoogleCalendar } from '../services/google-calendar';
@@ -79,10 +80,30 @@ export default function SettingsPage() {
   // Cloud status: 'active' (Supabase session live), 'offline' (configured, no session), 'unconfigured'
   const [cloudStatus, setCloudStatus] = useState(isSupabaseConfigured ? 'checking' : 'unconfigured');
   const [cloudUserId, setCloudUserId] = useState(null); // needed by the API Access card below — cloudStatus alone doesn't carry the id
+  const [cloudBackups, setCloudBackups] = useState([]);
+  const [restoringBackupId, setRestoringBackupId] = useState(null);
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    getSession().then((s) => { setCloudStatus(s?.user ? 'active' : 'offline'); setCloudUserId(s?.user?.id || null); });
+    getSession().then((s) => {
+      const active = !!s?.user;
+      setCloudStatus(active ? 'active' : 'offline');
+      setCloudUserId(s?.user?.id || null);
+      if (active) listCloudBackups(12).then(setCloudBackups).catch(() => {});
+    });
   }, []);
+  const handleRestoreCloudBackup = async (backup) => {
+    const when = new Date(backup.snapshot_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    if (!confirm(`Restaurer la sauvegarde automatique du ${when} ? Une copie de ton état actuel sera prise juste avant.`)) return;
+    setRestoringBackupId(backup.id);
+    try {
+      await restoreCloudBackup(backup.id);
+      toast('Sauvegarde cloud restaurée, rechargement…', 'success');
+      setTimeout(() => window.location.reload(), 800);
+    } catch (err) {
+      toast(`Restauration impossible : ${err.message}`, 'error');
+      setRestoringBackupId(null);
+    }
+  };
 
   // API Access (Finance export key — see services/api-keys.js + api/finance-data.js)
   const [apiKeyStatus, setApiKeyStatus] = useState(null); // { createdAt, lastUsedAt } | null | undefined(loading)
@@ -487,6 +508,31 @@ export default function SettingsPage() {
           <SheetExportButton />
         </div>
         <p className="text-xs text-mute mt-2">« Exporter en tableur » donne un fichier par partie (habitudes, argent, santé, études, lectures), à ouvrir dans Excel, Numbers ou Google Sheets. Pour lire ou partager, pas pour restaurer.</p>
+        {cloudStatus === 'active' && (
+          <div className="mt-4 pt-4 border-t border-line text-sm space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-ink">Sauvegardes cloud automatiques (chaque heure)</span>
+              <span className="text-xs text-mute">7 jours d’historique horaire · 30 jours au total</span>
+            </div>
+            {cloudBackups.length > 0 ? (
+              <div className="rounded-lg border border-line divide-y divide-line/60 max-h-56 overflow-y-auto">
+                {cloudBackups.map((b) => {
+                  const when = new Date(b.snapshot_at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                  return (
+                    <div key={b.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <span className="text-xs text-ink">{when}</span>
+                      <Button variant="secondary" className="!py-1 !px-2.5 text-xs" disabled={restoringBackupId !== null} onClick={() => handleRestoreCloudBackup(b)}>
+                        {restoringBackupId === b.id ? 'Restauration…' : 'Restaurer'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-mute">Une sauvegarde automatique est enregistrée chaque heure dès qu’une donnée change.</p>
+            )}
+          </div>
+        )}
         {safetyCopies.length > 0 && (
           <div className="mt-4 pt-4 border-t border-line text-sm">
             <p className="text-mute">
