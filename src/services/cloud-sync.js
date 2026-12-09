@@ -110,14 +110,15 @@ export async function fetchCloudState(userId) {
 let activeSubscription = null;
 let unsubscribeFns = [];
 let engines = []; // one sync engine per store (utils/sync-engine.js)
+let cleanupListeners = [];
 const applyingRemote = () => engines.some((e) => e.isApplying());
-const onOnline = () => engines.forEach((e) => e.push());
 let generation = 0; // bumped by every start/stop — lets a superseded in-flight start abort itself
 
 function teardown() {
   engines.forEach((e) => e.stop());
   engines = [];
-  if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
+  cleanupListeners.forEach((fn) => fn());
+  cleanupListeners = [];
   unsubscribeFns.forEach((fn) => fn());
   unsubscribeFns = [];
   if (activeSubscription) {
@@ -211,7 +212,55 @@ export async function startCloudSync(userId) {
     if (myGeneration !== generation) return;
   }
   writeLS(seenKey(userId), REGISTRY.map((r) => r.name));
-  if (typeof window !== 'undefined') window.addEventListener('online', onOnline);
+
+  // Keep every open tab/device fresh even if Realtime dropped while backgrounded:
+  // - pull remote changes (including deletions) on tab focus, visibility return, or reconnect
+  // - flush pending local writes (including deletions) immediately when hiding/leaving the tab
+  let lastPullAt = Date.now();
+  let pulling = false;
+  const pullRemote = async (force = false) => {
+    if (pulling || myGeneration !== generation) return;
+    const now = Date.now();
+    if (!force && now - lastPullAt < 3000) return;
+    pulling = true;
+    lastPullAt = now;
+    try {
+      const latest = await fetchCloudState(userId);
+      if (!latest.ok || myGeneration !== generation) return;
+      for (const { name, engine } of created) {
+        if (latest.data[name]) await engine.onRemote(latest.data[name]);
+        if (myGeneration !== generation) return;
+      }
+    } finally {
+      pulling = false;
+    }
+  };
+  const flushPending = () => {
+    for (const e of engines) {
+      if (e.hasPending?.()) e.flush();
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    const onOnline = () => { engines.forEach((e) => e.push()); pullRemote(true); };
+    const onFocus = () => { pullRemote(false); };
+    const onPageHide = () => { flushPending(); };
+    const onVisibility = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') flushPending();
+      else if (document.visibilityState === 'visible') pullRemote(false);
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pagehide', onPageHide);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    cleanupListeners.push(() => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pagehide', onPageHide);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    });
+  }
 
   // Leaderboard profile: pushed once now (so a fresh account/name/career
   // change shows up immediately) and re-pushed, debounced, whenever XP or

@@ -151,3 +151,23 @@ test('stale IndexedDB base with wiped empty localStorage never wipes cloud data 
   assert.deepEqual(ids(B), ['c1', 'c2']);
   assert.deepEqual(server.row.data.courses.map((c) => c.id).sort(), ['c1', 'c2']);
 });
+
+test('deletion on device A propagates to device B via onRemote pull and hasPending tracks debounced writes', async () => {
+  const server = makeServer();
+  const A = makeDevice(server);
+  const B = makeDevice(server);
+  A.set(() => ({ courses: [{ id: 'keep', name: 'Finance' }, { id: 'ict', name: 'ICT' }] }));
+  await A.sync.initial(null);
+  await B.sync.initial(server.row);
+  assert.deepEqual(ids(B), ['ict', 'keep']);
+
+  // Device A deletes 'ict' and flushes to server.
+  A.set((s) => ({ courses: s.courses.filter((c) => c.id !== 'ict') }));
+  assert.equal(A.sync.hasPending(), true);
+  await A.sync.flush();
+  assert.equal(A.sync.hasPending(), false);
+
+  // Device B pulls on focus/visibility via onRemote(server.row) and removes 'ict' immediately.
+  await B.sync.onRemote(server.row);
+  assert.deepEqual(ids(B), ['keep']);
+});

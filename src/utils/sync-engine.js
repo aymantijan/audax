@@ -73,8 +73,9 @@ export function createStoreSync({ name, store, transport, baseStore, serialize, 
   }
 
   function schedulePush() {
+    dirtyAgain = true;
     clearTimeout(timer);
-    timer = setTimeout(() => { push(); }, debounceMs);
+    timer = setTimeout(() => { timer = null; push(); }, debounceMs);
   }
 
   async function initial(row, { firstTimeOnDevice = false } = {}) {
@@ -107,7 +108,8 @@ export function createStoreSync({ name, store, transport, baseStore, serialize, 
     initial, push, onRemote, schedulePush,
     isApplying: () => applying,
     getBase: () => base,
-    stop() { clearTimeout(timer); unsubscribe(); },
-    flush: () => { clearTimeout(timer); return push(); },
+    hasPending: () => !!timer || dirtyAgain || !!inFlight,
+    stop() { clearTimeout(timer); timer = null; unsubscribe(); },
+    flush: () => { clearTimeout(timer); timer = null; return push(); },
   };
 }
