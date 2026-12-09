@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { register, login, requestPasswordReset } from '../../services/auth-supabase';
+import { startCloudSync } from '../../services/cloud-sync';
 import { Button, Field, Input, Select } from '../common/ui';
 import { t } from '../../i18n';
 
@@ -9,7 +10,6 @@ import { t } from '../../i18n';
 // app — which is data-local — proceeds unchanged.
 export default function CloudAuthPanel() {
   const localRegister = useAuthStore((s) => s.register);
-  const user = useAuthStore((s) => s.user);
   const [mode, setMode] = useState('login'); // login | register | forgot
   const [form, setForm] = useState({ email: '', password: '', fullName: '', gender: '' });
   const [msg, setMsg] = useState(null);
@@ -17,7 +17,9 @@ export default function CloudAuthPanel() {
   const [busy, setBusy] = useState(false);
 
   const hydrateLocal = (meta = {}) => {
-    if (!user) localRegister({ name: meta.fullName || form.fullName || form.email.split('@')[0], email: form.email, gender: meta.gender || form.gender || null });
+    if (!useAuthStore.getState().user) {
+      localRegister({ name: meta.fullName || form.fullName || form.email.split('@')[0], email: form.email, gender: meta.gender || form.gender || null });
+    }
   };
 
   const submit = async (e) => {
@@ -33,7 +35,12 @@ export default function CloudAuthPanel() {
       } else if (mode === 'login') {
         const r = await login({ email: form.email, password: form.password });
         if (r.error) setErr(r.error);
-        else hydrateLocal({ fullName: r.user?.user_metadata?.full_name, gender: r.user?.user_metadata?.gender });
+        else {
+          if (r.user?.id) await startCloudSync(r.user.id);
+          if (!useAuthStore.getState().user) {
+            hydrateLocal({ fullName: r.user?.user_metadata?.full_name, gender: r.user?.user_metadata?.gender });
+          }
+        }
       } else {
         const r = await requestPasswordReset(form.email);
         setMsg(r.message || r.error);

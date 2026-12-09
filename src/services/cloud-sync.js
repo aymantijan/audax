@@ -3,6 +3,7 @@ import { toast } from '../store/uiStore';
 import { useAuthStore } from '../store/authStore';
 import { useSkillStore } from '../store/skillStore';
 import { fillDefaults } from '../utils/fill-defaults.js';
+import { deepEqual } from '../utils/merge3.js';
 import { createStoreSync } from '../utils/sync-engine.js';
 import { baseStoreFor, backupOnce } from './sync-base-store';
 import { makeTransport, SYNC_TABLE } from './sync-transport.js';
@@ -195,7 +196,11 @@ export async function startCloudSync(userId) {
   engines = created.map((c) => c.engine);
   for (const { name, engine } of created) {
     const store = REGISTRY.find((r) => r.name === name).store;
-    if (!(await baseStore.get(name))) await backupOnce(userId, name, serializableState(store.getState()));
+    if (!(await baseStore.get(name))) {
+      const cur = serializableState(store.getState());
+      const init = serializableState(store.getInitialState?.() || {});
+      if (!deepEqual(cur, init)) await backupOnce(userId, name, cur);
+    }
     await engine.initial(cloud.data[name] || null, { firstTimeOnDevice: !seen.has(name) });
     if (myGeneration !== generation) return;
   }

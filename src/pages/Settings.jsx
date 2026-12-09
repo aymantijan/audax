@@ -264,6 +264,9 @@ export default function SettingsPage() {
               dobYear: form.dobYear ? Number(form.dobYear) : null,
               heightCm: form.heightCm ? Number(form.heightCm) : null,
             });
+            if (isSupabaseConfigured && cloudStatus === 'active') {
+              supabase.auth.updateUser({ data: { full_name: form.name, gender: form.gender || null } }).catch(() => {});
+            }
             toast(t('Profil enregistré'), 'success');
           }}
         >
