@@ -64,9 +64,27 @@ function nextOpenEval(course, today, settings) {
 }
 
 export function nextTaskOf(course) {
-  for (const ch of course.chapters || []) {
+  const chapters = course?.chapters || [];
+  const axes = course?.axes || [];
+  if (axes.length) {
+    const axisIds = new Set(axes.map((ax) => ax.id));
+    for (const ax of axes) {
+      for (const ch of chapters) {
+        if (ch.axisId !== ax.id) continue;
+        const it = (ch.checklistItems || []).find((x) => !x.completed);
+        if (it) return { axis: ax, chapter: ch, item: it };
+      }
+    }
+    for (const ch of chapters) {
+      if (ch.axisId && axisIds.has(ch.axisId)) continue;
+      const it = (ch.checklistItems || []).find((x) => !x.completed);
+      if (it) return { axis: null, chapter: ch, item: it };
+    }
+    return null;
+  }
+  for (const ch of chapters) {
     const it = (ch.checklistItems || []).find((x) => !x.completed);
-    if (it) return { chapter: ch, item: it };
+    if (it) return { axis: null, chapter: ch, item: it };
   }
   return null;
 }

@@ -59,6 +59,122 @@ export function parseLinkLines(text) {
     .filter(Boolean);
 }
 
+export function cleanProgrammeText(raw) {
+  return String(raw || '')
+    .replace(/\$([^$]+)\$/g, (_, math) =>
+      math
+        .replace(/\\leftrightarrow\b/g, '↔')
+        .replace(/\\times\b/g, '×')
+        .replace(/\\text\{([^}]*)\}/g, '$1')
+        .replace(/\\([a-zA-Z]+)/g, '$1')
+        .replace(/([A-Za-z])_([A-Za-z0-9]+)/g, '$1$2')
+        .replace(/[{}]/g, '')
+    )
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Structured course plan → optional Axes (Blocs), Chapters, and Sections (with key points).
+// Keeps flat 2-level pasted plans (Chapter -> tasks) working identically.
+export function parseStructuredProgramme(text) {
+  const axes = [];
+  const chapters = [];
+  let currentAxis = null;
+  let currentChapter = null;
+
+  const ensureChapter = () => {
+    if (!currentChapter) {
+      currentChapter = {
+        axisKey: currentAxis?.key || null,
+        title: 'Programme',
+        url: '',
+        items: [],
+        _sectionMode: false,
+      };
+      chapters.push(currentChapter);
+    }
+    return currentChapter;
+  };
+
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || /^([-*_])\1{2,}$/.test(trimmed)) continue;
+
+    const m = raw.match(/https?:\/\/\S+/i);
+    const url = m ? m[0].replace(/[),.;]+$/, '') : '';
+    const withoutUrl = raw.replace(m ? m[0] : '', '');
+
+    const isIndented = /^(\s{2,}|\t)/.test(raw);
+    const isBullet = /^\s*[-•*–]\s+/.test(withoutUrl);
+
+    if (isIndented || isBullet) {
+      const cleaned = cleanProgrammeText(withoutUrl.replace(/^\s*[-•*–]\s+/, '').replace(/[\s|:–-]+$/, ''));
+      if (!cleaned && !url) continue;
+      const ch = ensureChapter();
+      const label = cleaned || detectLink(url).label;
+      if (ch._sectionMode && ch.items.length > 0) {
+        ch.items[ch.items.length - 1].points.push(url ? `${label} (${url})` : label);
+      } else {
+        ch.items.push({ title: label, url, points: [] });
+      }
+      continue;
+    }
+
+    const h1 = withoutUrl.match(/^\s*#\s+(.+)$/);
+    const h2 = withoutUrl.match(/^\s*##\s+(.+)$/);
+    const h3 = withoutUrl.match(/^\s*###\s+(.+)$/);
+    const boldLine = withoutUrl.match(/^\s*\*\*([^*]+)\*\*\s*$/);
+
+    const cleanedRaw = cleanProgrammeText(
+      (h3?.[1] || h2?.[1] || h1?.[1] || boldLine?.[1] || withoutUrl).replace(/[\s|:–-]+$/, '')
+    );
+    if (!cleanedRaw && !url) continue;
+
+    if (h1 || (!h2 && !h3 && !boldLine && /^(?:Axe|Bloc)\b/i.test(cleanedRaw))) {
+      currentAxis = { key: `ax-${axes.length}`, title: cleanedRaw || detectLink(url).label };
+      axes.push(currentAxis);
+      currentChapter = null;
+      continue;
+    }
+
+    if (h2 || (!h3 && !boldLine && /^(?:Chapitre|Ch\.?)\s*\d+/i.test(cleanedRaw))) {
+      currentChapter = {
+        axisKey: currentAxis?.key || null,
+        title: cleanedRaw || detectLink(url).label,
+        url,
+        items: [],
+        _sectionMode: false,
+      };
+      chapters.push(currentChapter);
+      continue;
+    }
+
+    if (h3 || boldLine || /^Section\s+\d+/i.test(cleanedRaw)) {
+      const ch = ensureChapter();
+      ch._sectionMode = true;
+      ch.items.push({ title: cleanedRaw || detectLink(url).label, url, points: [] });
+      continue;
+    }
+
+    currentChapter = {
+      axisKey: currentAxis?.key || null,
+      title: cleanedRaw || detectLink(url).label,
+      url,
+      items: [],
+      _sectionMode: false,
+    };
+    chapters.push(currentChapter);
+  }
+
+  return {
+    axes,
+    chapters: chapters.map(({ _sectionMode, ...ch }) => ch),
+  };
+}
+
 // A pasted course plan → chapters with tasks. A line starting with "-", "•",
 // "*", "–" or an indent is a task of the chapter above; any other line is a
 // chapter. "1.", "I." or "Chapitre 2 :" prefixes are kept as typed. A link in

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectLink, normalizeUrl, parseLinkLines, parseProgramme, isUrl } from '../src/utils/links.js';
+import { detectLink, normalizeUrl, parseLinkLines, parseProgramme, parseStructuredProgramme, isUrl } from '../src/utils/links.js';
 
 test('services are recognised from the link', () => {
   assert.equal(detectLink('https://drive.google.com/drive/folders/abc').provider, 'gdrive');
@@ -38,4 +38,49 @@ test('a pasted plan becomes chapters and tasks', () => {
   assert.deepEqual(ch.map((c) => [c.title, c.items.length]), [['1. Introduction', 2], ['2. Le bilan', 1], ['3. Le compte de résultat', 0]]);
   assert.equal(ch[0].url, 'https://drive.google.com/file/d/1');
   assert.equal(ch[1].items[0].title, 'Actif et passif');
+});
+
+test('parseStructuredProgramme handles Axe -> Chapitre -> Sections -> bullet points and inline math', () => {
+  const res = parseStructuredProgramme(`# Axe 1 : Corporate Finance & M&A
+
+## Chapitre 1 : Mécanique financière
+
+**Section 1.1 : Capitalisation**
+* Taux nominaux (*effectifs*).
+* Bridge EV $\\leftrightarrow$ Equity Value et effet prix $\\times$ volume.
+
+**Section 1.2 : Coût du capital ($K_e$)**
+* Formules avec taux $g$ et détection ($\\text{ROIC} < \\text{WACC}$).
+
+---
+
+## Chapitre 2 : Modélisation`);
+
+  assert.equal(res.axes.length, 1);
+  assert.equal(res.axes[0].title, 'Axe 1 : Corporate Finance & M&A');
+  assert.equal(res.chapters.length, 2);
+  assert.equal(res.chapters[0].axisKey, res.axes[0].key);
+  assert.equal(res.chapters[0].title, 'Chapitre 1 : Mécanique financière');
+  assert.equal(res.chapters[0].items.length, 2);
+  assert.equal(res.chapters[0].items[0].title, 'Section 1.1 : Capitalisation');
+  assert.deepEqual(res.chapters[0].items[0].points, [
+    'Taux nominaux (effectifs).',
+    'Bridge EV ↔ Equity Value et effet prix × volume.',
+  ]);
+  assert.equal(res.chapters[0].items[1].title, 'Section 1.2 : Coût du capital (Ke)');
+  assert.deepEqual(res.chapters[0].items[1].points, [
+    'Formules avec taux g et détection (ROIC < WACC).',
+  ]);
+  assert.equal(res.chapters[1].axisKey, res.axes[0].key);
+  assert.equal(res.chapters[1].items.length, 0);
+});
+
+test('parseStructuredProgramme preserves simple 2-level pasted plans', () => {
+  const res = parseStructuredProgramme(`1. Introduction
+- Lire le chapitre
+- Faire les exercices`);
+  assert.equal(res.axes.length, 0);
+  assert.equal(res.chapters.length, 1);
+  assert.equal(res.chapters[0].items.length, 2);
+  assert.deepEqual(res.chapters[0].items[0], { title: 'Lire le chapitre', url: '', points: [] });
 });

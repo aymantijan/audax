@@ -4,7 +4,7 @@ import { Trash2, Archive, ChevronDown, ChevronRight, BookOpen, Flame, Graduation
 import { useLearningStore } from '../../store/learningStore';
 import { useReadingsStore } from '../../store/readingsStore';
 import { useFocusStore } from '../../store/focusStore';
-import { minutesByCourse, weekStart, fmtMinutes } from '../../utils/study';
+import { minutesByCourse, weekStart, fmtMinutes, nextTaskOf } from '../../utils/study';
 import { weightedGPA } from '../../utils/calculations';
 import { GRADE_POINTS } from '../../utils/constants';
 import { calculateCourseProgress } from '../../utils/course-progress';
@@ -21,11 +21,8 @@ import { deleteWithUndo } from '../../services/undo';
 const progressOf = (c) => (c.status === 'completed' ? 100 : calculateCourseProgress(c));
 
 function nextTask(c) {
-  for (const ch of c.chapters || []) {
-    const it = (ch.checklistItems || []).find((x) => !x.completed);
-    if (it) return `${ch.title} — ${it.title}`;
-  }
-  return null;
+  const n = nextTaskOf(c);
+  return n ? `${n.chapter.title} — ${n.item.title}` : null;
 }
 
 function CourseCard({ c, settings, selected, onSelect, onDelete, weekMin = 0 }) {
@@ -53,7 +50,7 @@ function CourseCard({ c, settings, selected, onSelect, onDelete, weekMin = 0 }) 
       </div>
       <div>
         <div className="flex justify-between text-xs text-mute mb-1">
-          <span className="flex items-center gap-1"><ListChecks size={11} /> Programme{c.chapters?.length ? ` · ${c.chapters.length} chapitre(s)` : ''}</span>
+          <span className="flex items-center gap-1"><ListChecks size={11} /> Programme{c.axes?.length ? ` · ${c.axes.length} axe(s)` : ''}{c.chapters?.length ? ` · ${c.chapters.length} chapitre(s)` : ''}</span>
           <span className="tabular-nums text-ink">{p}%</span>
         </div>
         <ProgressBar value={p} color={color} height={6} />

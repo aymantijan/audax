@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft, Plus, Pencil, Trash2, ChevronDown, ChevronRight, GraduationCap, CalendarPlus, CalendarCheck, ClipboardCheck,
-  CalendarDays, ListChecks, Calculator, BookOpen, Sparkles, CheckCircle2, AlertTriangle, RotateCcw, Flag, Play, Clock, Brain, Upload,
+  CalendarDays, ListChecks, Layers, Calculator, BookOpen, Sparkles, CheckCircle2, AlertTriangle, RotateCcw, Flag, Play, Clock, Brain, Upload,
 } from 'lucide-react';
 import { useLearningStore } from '../store/learningStore';
 import { useFocusStore } from '../store/focusStore';
@@ -15,7 +15,7 @@ import { CardModal, BulkCardsModal } from '../components/learning/ReviewView';
 import { ResourcesCard, TrackFormModal } from '../components/learning/TrackModals';
 import { TrackLevelCard } from '../components/learning/TracksView';
 import { trackMeta } from '../utils/tracks';
-import { calculateCourseProgress } from '../utils/course-progress';
+import { calculateCourseProgress, calculateChapterProgress, calculateAxisProgress } from '../utils/course-progress';
 import { GRADES, GRADE_XP } from '../utils/constants';
 import { uid } from '../utils/formatters';
 import {
@@ -178,11 +178,16 @@ function SlotsCard({ course }) {
   );
 }
 
-// ── Chapters / checklist (programme) ─────────────────────────────────────
+// ── Axes / Chapters / Checklist (programme) ────────────────────────────────
 function ProgrammeCard({ course }) {
   const { updateCourse, toggleChecklistItem } = useLearningStore();
+  const axes = course.axes || [];
   const chapters = course.chapters || [];
+  const isTrack = !isAcademic(course);
+  const itemLabel = isTrack || axes.length > 0 ? 'Section' : 'Tâche';
+  const [axisOpen, setAxisOpen] = useState({});
   const [open, setOpen] = useState({});
+  const [axisModal, setAxisModal] = useState(null);
   const [chapterModal, setChapterModal] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [confirm, setConfirm] = useState(null); // { label, run }
@@ -190,97 +195,183 @@ function ProgrammeCard({ course }) {
   const progress = calculateCourseProgress(course);
   const color = courseColor(course.id);
 
+  const saveAxis = (data) => {
+    const coefficient = Math.max(0.5, Math.min(2, Number(data.coefficient) || 1));
+    const title = (data.title || '').trim() || 'Axe sans titre';
+    const description = (data.description || '').trim();
+    if (axisModal?.isAdd) {
+      updateCourse(course.id, { axes: [...axes, { id: uid(), title, description, coefficient }] });
+    } else {
+      updateCourse(course.id, { axes: axes.map((ax) => (ax.id === axisModal.data.id ? { ...ax, title, description, coefficient } : ax)) });
+    }
+  };
+  const deleteAxis = (id) => {
+    updateCourse(course.id, {
+      axes: axes.filter((ax) => ax.id !== id),
+      chapters: chapters.map((ch) => (ch.axisId === id ? { ...ch, axisId: null } : ch)),
+    });
+  };
   const saveChapter = (data) => {
     const coefficient = Math.max(0.5, Math.min(2, Number(data.coefficient) || 1));
     const url = data.url ? normalizeUrl(data.url) : null;
-    if (chapterModal?.isAdd) updateCourse(course.id, { chapters: [...chapters, { id: uid(), title: data.title || 'Sans titre', url, coefficient, checklistItems: [] }] });
-    else updateCourse(course.id, { chapters: chapters.map((ch) => (ch.id === chapterModal.data.id ? { ...ch, title: data.title, url, coefficient } : ch)) });
+    const axisId = data.axisId || null;
+    if (chapterModal?.isAdd) updateCourse(course.id, { chapters: [...chapters, { id: uid(), axisId, title: data.title || 'Sans titre', url, coefficient, checklistItems: [] }] });
+    else updateCourse(course.id, { chapters: chapters.map((ch) => (ch.id === chapterModal.data.id ? { ...ch, axisId, title: data.title, url, coefficient } : ch)) });
   };
   const deleteChapter = (id) => updateCourse(course.id, { chapters: chapters.filter((ch) => ch.id !== id) });
   const saveItem = (data) => {
     const coefficient = Math.max(0.5, Math.min(2, Number(data.coefficient) || 1));
+    const url = data.url ? normalizeUrl(data.url) : null;
+    const points = String(data.pointsText || '')
+      .split(/\r?\n/)
+      .map((s) => s.trim().replace(/^[-•*–]\s+/, ''))
+      .filter(Boolean);
     updateCourse(course.id, {
       chapters: chapters.map((ch) => {
         if (ch.id !== itemModal.chapterId) return ch;
-        if (itemModal.isAdd) return { ...ch, checklistItems: [...(ch.checklistItems || []), { id: uid(), title: data.title || '(sans titre)', coefficient, completed: false, completedDate: null }] };
-        return { ...ch, checklistItems: ch.checklistItems.map((it) => (it.id === itemModal.data.id ? { ...it, title: data.title, coefficient } : it)) };
+        if (itemModal.isAdd) return { ...ch, checklistItems: [...(ch.checklistItems || []), { id: uid(), title: data.title || '(sans titre)', url, points, coefficient, completed: false, completedDate: null }] };
+        return { ...ch, checklistItems: ch.checklistItems.map((it) => (it.id === itemModal.data.id ? { ...it, title: data.title, url, points, coefficient } : it)) };
       }),
     });
   };
   const deleteItem = (chapterId, itemId) =>
     updateCourse(course.id, { chapters: chapters.map((ch) => (ch.id === chapterId ? { ...ch, checklistItems: ch.checklistItems.filter((it) => it.id !== itemId) } : ch)) });
 
+  const renderChapter = (ch) => {
+    const isOpen = open[ch.id] ?? true;
+    const items = ch.checklistItems || [];
+    const { pct, done, total } = calculateChapterProgress(ch);
+    return (
+      <div key={ch.id} className="rounded-lg border border-line bg-card">
+        <div className="flex items-center gap-2 px-3 py-2.5">
+          <button type="button" aria-label={isOpen ? `Réduire ${ch.title}` : `Déplier ${ch.title}`} onClick={() => setOpen((o) => ({ ...o, [ch.id]: !isOpen }))} className="ui-icon-btn inline-flex items-center justify-center text-mute cursor-pointer">
+            {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </button>
+          <span className="text-sm font-medium flex-1 min-w-0 truncate">{ch.title}</span>
+          {ch.url && <a href={ch.url} target="_blank" rel="noreferrer" aria-label={`Ouvrir le document : ${ch.title}`} title="Ouvrir le document" className="ui-icon-btn inline-flex items-center justify-center p-1 text-accent"><LinkIcon url={ch.url} size={14} /></a>}
+          <span className="text-xs text-mute whitespace-nowrap">{done}/{total} · ×{ch.coefficient}</span>
+          <span className="text-xs font-semibold w-10 text-right tabular-nums" style={{ color: pct === 100 ? 'var(--success)' : undefined }}>{pct}%</span>
+          <button type="button" aria-label="Modifier le chapitre" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-accent cursor-pointer" onClick={() => setChapterModal({ data: ch, isAdd: false })} title="Modifier le chapitre"><Pencil size={12} /></button>
+          <button type="button" aria-label="Supprimer le chapitre" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-bad cursor-pointer" onClick={() => setConfirm({ label: `Supprimer le chapitre « ${ch.title} » et ses éléments ?`, run: () => deleteWithUndo(null, () => deleteChapter(ch.id)) })} title="Supprimer le chapitre"><Trash2 size={12} /></button>
+        </div>
+        {isOpen && (
+          <div className="border-t border-line/50 px-3 py-1.5">
+            {items.map((it) => (
+              <div key={it.id} className="py-1.5 group">
+                <div className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={it.completed} onChange={() => toggleChecklistItem(course.id, ch.id, it.id)} className="mt-1 cursor-pointer accent-[var(--accent-primary)]" />
+                  <span className={`flex-1 min-w-0 ${it.points?.length ? 'font-medium' : ''} ${it.completed ? 'line-through text-mute' : ''}`}>{it.title}</span>
+                  {it.url && <a href={it.url} target="_blank" rel="noreferrer" aria-label={`Ouvrir : ${it.title}`} className="ui-icon-btn inline-flex items-center justify-center p-1 text-accent"><LinkIcon url={it.url} size={12} /></a>}
+                  <span className="text-[0.6875rem] text-mute shrink-0">×{it.coefficient}</span>
+                  <button type="button" aria-label="Modifier" title="Modifier" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-accent cursor-pointer opacity-60 group-hover:opacity-100" onClick={() => setItemModal({ chapterId: ch.id, data: it, isAdd: false })}><Pencil size={11} /></button>
+                  <button type="button" aria-label="Supprimer" title="Supprimer" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-bad cursor-pointer opacity-60 group-hover:opacity-100" onClick={() => deleteWithUndo(null, () => deleteItem(ch.id, it.id))}><Trash2 size={11} /></button>
+                </div>
+                {it.points?.length > 0 && (
+                  <ul className={`ml-6 mt-1 mb-1 space-y-1 list-disc pl-4 text-xs text-mute leading-relaxed ${it.completed ? 'opacity-60' : ''}`}>
+                    {it.points.map((pt, idx) => <li key={idx}>{pt}</li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={() => setItemModal({ chapterId: ch.id, data: {}, isAdd: true })} className="my-1.5 text-xs text-accent cursor-pointer flex items-center gap-1"><Plus size={11} /> {itemLabel}</button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const axisIds = new Set(axes.map((ax) => ax.id));
+  const ungrouped = chapters.filter((ch) => !ch.axisId || !axisIds.has(ch.axisId));
+
   return (
     <Card>
-      <SectionHeader icon={ListChecks} title="Programme" subtitle="Chapitres et tâches pondérés — cocher une tâche fait avancer la régularité du jour."
-        action={<span className="flex gap-1.5"><Button variant="secondary" className="!py-1.5" onClick={() => setPasting(true)}>Coller le plan</Button><Button variant="secondary" className="!py-1.5" onClick={() => setChapterModal({ data: {}, isAdd: true })}><span className="flex items-center gap-1"><Plus size={13} /> Chapitre</span></Button></span>} />
-      {chapters.length > 0 && (
+      <SectionHeader icon={ListChecks} title="Programme"
+        subtitle={axes.length > 0 || isTrack ? 'Axes (blocs), chapitres et sections pondérés — cocher une section fait avancer la régularité du jour.' : 'Chapitres et tâches pondérés — cocher une tâche fait avancer la régularité du jour.'}
+        action={<span className="flex flex-wrap gap-1.5"><Button variant="secondary" className="!py-1.5" onClick={() => setPasting(true)}>Coller le plan</Button><Button variant="secondary" className="!py-1.5" onClick={() => setAxisModal({ data: {}, isAdd: true })}><span className="flex items-center gap-1"><Plus size={13} /> Axe</span></Button><Button variant="secondary" className="!py-1.5" onClick={() => setChapterModal({ data: { axisId: axes[0]?.id || '' }, isAdd: true })}><span className="flex items-center gap-1"><Plus size={13} /> Chapitre</span></Button></span>} />
+      {(chapters.length > 0 || axes.length > 0) && (
         <div className="mb-4">
           <div className="flex justify-between text-xs text-mute mb-1"><span>Avancement</span><span className="text-ink tabular-nums">{progress}%</span></div>
           <ProgressBar value={progress} color={color} height={7} />
         </div>
       )}
-      {chapters.length ? (
-        <div className="space-y-2">
-          {chapters.map((ch) => {
-            const isOpen = open[ch.id] ?? true;
-            const items = ch.checklistItems || [];
-            const done = items.filter((it) => it.completed).length;
-            const chW = items.reduce((s, it) => s + (Number(it.coefficient) || 1), 0);
-            const doneW = items.reduce((s, it) => s + (it.completed ? Number(it.coefficient) || 1 : 0), 0);
-            const pct = chW ? Math.round((doneW / chW) * 100) : 0;
+      {axes.length > 0 || chapters.length > 0 ? (
+        <div className="space-y-3">
+          {axes.map((ax) => {
+            const isAxOpen = axisOpen[ax.id] ?? true;
+            const axChapters = chapters.filter((ch) => ch.axisId === ax.id);
+            const st = calculateAxisProgress(course, ax.id);
             return (
-              <div key={ch.id} className="rounded-lg border border-line">
-                <div className="flex items-center gap-2 px-3 py-2.5">
-                  <button onClick={() => setOpen((o) => ({ ...o, [ch.id]: !isOpen }))} className="ui-icon-btn inline-flex items-center justify-center text-mute cursor-pointer">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button>
-                  <span className="text-sm font-medium flex-1 min-w-0 truncate">{ch.title}</span>
-                  {ch.url && <a href={ch.url} target="_blank" rel="noreferrer" aria-label={`Ouvrir le document : ${ch.title}`} title="Ouvrir le document" className="ui-icon-btn inline-flex items-center justify-center p-1 text-accent"><LinkIcon url={ch.url} size={14} /></a>}
-                  <span className="text-xs text-mute whitespace-nowrap">{done}/{items.length} · ×{ch.coefficient}</span>
-                  <span className="text-xs font-semibold w-10 text-right tabular-nums" style={{ color: pct === 100 ? 'var(--success)' : undefined }}>{pct}%</span>
-                  <button aria-label="Modifier" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-accent cursor-pointer" onClick={() => setChapterModal({ data: ch, isAdd: false })} title="Modifier"><Pencil size={12} /></button>
-                  <button aria-label="Supprimer" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-bad cursor-pointer" onClick={() => setConfirm({ label: `Supprimer le chapitre « ${ch.title} » et ses tâches ?`, run: () => deleteWithUndo(null, () => deleteChapter(ch.id)) })} title="Supprimer"><Trash2 size={12} /></button>
+              <div key={ax.id} className="rounded-xl border border-line bg-surface/40 overflow-hidden">
+                <div className="px-3.5 py-3">
+                  <div className="flex items-center gap-2">
+                    <button type="button" aria-label={isAxOpen ? `Réduire ${ax.title}` : `Déplier ${ax.title}`} onClick={() => setAxisOpen((o) => ({ ...o, [ax.id]: !isAxOpen }))} className="ui-icon-btn inline-flex items-center justify-center text-mute cursor-pointer">
+                      {isAxOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </button>
+                    <Layers size={15} className="shrink-0" style={{ color }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-ink truncate">{ax.title}</div>
+                      {ax.description && <div className="text-xs text-mute truncate">{ax.description}</div>}
+                    </div>
+                    <span className="text-xs text-mute whitespace-nowrap hidden sm:inline">{st.chapterCount} chap. · {st.done}/{st.total}</span>
+                    <span className="text-xs font-semibold w-10 text-right tabular-nums" style={{ color: st.pct === 100 && st.total > 0 ? 'var(--success)' : undefined }}>{st.pct}%</span>
+                    <button type="button" aria-label="Modifier l'axe" title="Modifier l'axe" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-accent cursor-pointer" onClick={() => setAxisModal({ data: ax, isAdd: false })}><Pencil size={12} /></button>
+                    <button type="button" aria-label="Supprimer l'axe" title="Supprimer l'axe" className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-bad cursor-pointer" onClick={() => setConfirm({ label: `Supprimer l'axe « ${ax.title} » ? Ses chapitres seront conservés hors axe.`, run: () => deleteWithUndo(null, () => deleteAxis(ax.id)) })}><Trash2 size={12} /></button>
+                  </div>
+                  <div className="mt-2"><ProgressBar value={st.pct} color={color} height={4} /></div>
                 </div>
-                {isOpen && (
-                  <div className="border-t border-line/50 px-3 py-1.5">
-                    {items.map((it) => (
-                      <div key={it.id} className="py-1.5 flex items-center gap-2 text-sm group">
-                        <input type="checkbox" checked={it.completed} onChange={() => toggleChecklistItem(course.id, ch.id, it.id)} className="cursor-pointer accent-[var(--accent-primary)]" />
-                        <span className={`flex-1 min-w-0 ${it.completed ? 'line-through text-mute' : ''}`}>{it.title}</span>
-                        {it.url && <a href={it.url} target="_blank" rel="noreferrer" aria-label={`Ouvrir : ${it.title}`} className="ui-icon-btn inline-flex items-center justify-center p-1 text-accent"><LinkIcon url={it.url} size={12} /></a>}
-                        <span className="text-[0.6875rem] text-mute">×{it.coefficient}</span>
-                        <button className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-accent cursor-pointer opacity-60 group-hover:opacity-100" onClick={() => setItemModal({ chapterId: ch.id, data: it, isAdd: false })}><Pencil size={11} /></button>
-                        <button className="ui-icon-btn inline-flex items-center justify-center p-1 text-mute hover:text-bad cursor-pointer opacity-60 group-hover:opacity-100" onClick={() => deleteWithUndo(null, () => deleteItem(ch.id, it.id))}><Trash2 size={11} /></button>
-                      </div>
-                    ))}
-                    <button onClick={() => setItemModal({ chapterId: ch.id, data: {}, isAdd: true })} className="my-1.5 text-xs text-accent cursor-pointer flex items-center gap-1"><Plus size={11} /> Tâche</button>
+                {isAxOpen && (
+                  <div className="border-t border-line/60 px-3 py-2.5 space-y-2">
+                    {axChapters.length ? axChapters.map(renderChapter) : <p className="text-xs text-mute px-1">Aucun chapitre dans cet axe.</p>}
+                    <button type="button" onClick={() => setChapterModal({ data: { axisId: ax.id }, isAdd: true })} className="text-xs text-accent cursor-pointer flex items-center gap-1 pt-0.5"><Plus size={12} /> Chapitre dans cet axe</button>
                   </div>
                 )}
               </div>
             );
           })}
+
+          {ungrouped.length > 0 && (
+            <div className="space-y-2">
+              {axes.length > 0 && <div className="text-xs font-medium text-mute px-1">Hors axe</div>}
+              {ungrouped.map(renderChapter)}
+            </div>
+          )}
         </div>
       ) : (
-        <p className="text-sm text-mute">Découpe la matière en chapitres pour suivre ton avancement. Le plus rapide : « Coller le plan » depuis le syllabus ou le sommaire du cours.</p>
+        <p className="text-sm text-mute">Découpe le parcours en axes (blocs), chapitres et sections pour suivre ton avancement. Le plus rapide : « Coller le plan ».</p>
       )}
 
+      {axisModal && (
+        <EntityFormModal open onClose={() => setAxisModal(null)} title={axisModal.isAdd ? 'Nouvel axe (bloc)' : "Modifier l'axe"}
+          fields={[
+            { name: 'title', label: "Titre de l'axe", type: 'text', placeholder: 'ex. Axe 1 : Corporate Finance & M&A' },
+            { name: 'description', label: 'Description (facultatif)', type: 'text' },
+            { name: 'coefficient', label: 'Poids', type: 'number', step: '0.1', min: 0.5, max: 2, hint: '0,5 à 2' },
+          ]}
+          initial={axisModal.isAdd ? { coefficient: 1 } : axisModal.data}
+          onSave={saveAxis}
+          onDelete={axisModal.isAdd ? null : () => deleteAxis(axisModal.data.id)} />
+      )}
       {chapterModal && (
         <EntityFormModal open onClose={() => setChapterModal(null)} title={chapterModal.isAdd ? 'Nouveau chapitre' : 'Modifier le chapitre'}
           fields={[
+            ...(axes.length > 0 ? [{ name: 'axisId', label: 'Axe (bloc)', type: 'select', options: [{ value: '', label: '— Aucun axe —' }, ...axes.map((ax) => ({ value: ax.id, label: ax.title }))] }] : []),
             { name: 'title', label: 'Titre du chapitre', type: 'text' },
             { name: 'url', label: 'Lien vers le document (facultatif)', type: 'text', placeholder: 'https://… (Drive, OneDrive, PDF…)' },
             { name: 'coefficient', label: 'Poids', type: 'number', step: '0.1', min: 0.5, max: 2, hint: '0,5 à 2 (importance par rapport aux autres chapitres)' },
           ]}
-          initial={chapterModal.isAdd ? { coefficient: 1 } : chapterModal.data}
+          initial={chapterModal.isAdd ? { coefficient: 1, axisId: chapterModal.data?.axisId || '' } : { ...chapterModal.data, axisId: chapterModal.data.axisId || '' }}
           onSave={saveChapter}
           onDelete={chapterModal.isAdd ? null : () => deleteChapter(chapterModal.data.id)} />
       )}
       {itemModal && (
-        <EntityFormModal open onClose={() => setItemModal(null)} title={itemModal.isAdd ? 'Nouvelle tâche' : 'Modifier la tâche'}
+        <EntityFormModal open onClose={() => setItemModal(null)} title={itemModal.isAdd ? `Nouvelle ${itemLabel.toLowerCase()}` : `Modifier la ${itemLabel.toLowerCase()}`}
           fields={[
-            { name: 'title', label: 'Tâche', type: 'text' },
+            { name: 'title', label: itemLabel, type: 'text' },
+            { name: 'pointsText', label: 'Points clés / détails (un par ligne, facultatif)', type: 'textarea', rows: 4, placeholder: 'Un point par ligne…' },
+            { name: 'url', label: 'Lien (facultatif)', type: 'text', placeholder: 'https://…' },
             { name: 'coefficient', label: 'Poids', type: 'number', step: '0.1', min: 0.5, max: 2, hint: '0,5 à 2 (importance dans le chapitre)' },
           ]}
-          initial={itemModal.isAdd ? { coefficient: 1 } : itemModal.data}
+          initial={itemModal.isAdd ? { coefficient: 1, pointsText: '' } : { ...itemModal.data, pointsText: (itemModal.data.points || []).join('\n') }}
           onSave={saveItem}
           onDelete={itemModal.isAdd ? null : () => deleteItem(itemModal.chapterId, itemModal.data.id)} />
       )}

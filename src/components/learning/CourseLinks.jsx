@@ -3,10 +3,10 @@ import { FolderOpen, Link2, FileText, Youtube, Pencil, ExternalLink, ClipboardPa
 import { extractSyllabus, EXTRACT_ERRORS } from '../../services/extract';
 import { ASSISTANT_ERRORS } from '../../services/assistant';
 import { useLearningStore } from '../../store/learningStore';
-import { detectLink, normalizeUrl, isUrl, parseLinkLines, parseProgramme } from '../../utils/links';
+import { detectLink, normalizeUrl, isUrl, parseLinkLines, parseStructuredProgramme } from '../../utils/links';
 import { uid } from '../../utils/formatters';
 import { toast } from '../../store/uiStore';
-import { Button, Field, Input, Textarea, Modal } from '../common/ui';
+import { Button, Field, Input, Select, Textarea, Modal } from '../common/ui';
 
 // Course material stays where it is (chantier 9): Drive, OneDrive, Dropbox,
 // a PDF… VAUDAX keeps the links. Rules: utils/links.js.
@@ -87,12 +87,14 @@ export function PasteLinks({ courseId, onDone }) {
   );
 }
 
-// The course plan pasted in one go → chapters and tasks, added after the existing ones.
+// The course plan pasted in one go → optional Axes (blocs), chapters, sections (with points).
 export function PasteProgramme({ course, open, onClose }) {
   const updateCourse = useLearningStore((s) => s.updateCourse);
+  const axes = course.axes || [];
   const [text, setText] = useState('');
+  const [targetAxisId, setTargetAxisId] = useState('');
   const [reading, setReading] = useState(false);
-  const chapters = useMemo(() => parseProgramme(text), [text]);
+  const parsed = useMemo(() => parseStructuredProgramme(text), [text]);
   const fromFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -108,26 +110,73 @@ export function PasteProgramme({ course, open, onClose }) {
     setReading(false);
   };
   const add = () => {
-    const made = chapters.map((c) => ({ id: uid(), title: c.title, url: c.url || null, coefficient: 1, checklistItems: c.items.map((it) => ({ id: uid(), title: it.title, url: it.url || null, coefficient: 1, completed: false, completedDate: null })) }));
-    updateCourse(course.id, { chapters: [...(course.chapters || []), ...made] });
-    toast(`${made.length} chapitre${made.length > 1 ? 's' : ''} ajouté${made.length > 1 ? 's' : ''}`, 'success');
+    const nextAxes = [...axes];
+    const axisIdByKey = new Map();
+    for (const ax of parsed.axes) {
+      const existing = nextAxes.find((x) => x.title.trim().toLowerCase() === ax.title.trim().toLowerCase());
+      if (existing) {
+        axisIdByKey.set(ax.key, existing.id);
+      } else {
+        const created = { id: uid(), title: ax.title, description: '', coefficient: 1 };
+        nextAxes.push(created);
+        axisIdByKey.set(ax.key, created.id);
+      }
+    }
+    const madeChapters = parsed.chapters.map((c) => ({
+      id: uid(),
+      axisId: c.axisKey ? axisIdByKey.get(c.axisKey) || null : (targetAxisId || null),
+      title: c.title,
+      url: c.url || null,
+      coefficient: 1,
+      checklistItems: c.items.map((it) => ({
+        id: uid(),
+        title: it.title,
+        url: it.url || null,
+        points: it.points || [],
+        coefficient: 1,
+        completed: false,
+        completedDate: null,
+      })),
+    }));
+    updateCourse(course.id, { axes: nextAxes, chapters: [...(course.chapters || []), ...madeChapters] });
+    const axCount = parsed.axes.length;
+    toast(`${axCount ? `${axCount} axe${axCount > 1 ? 's' : ''} · ` : ''}${madeChapters.length} chapitre${madeChapters.length > 1 ? 's' : ''} ajouté${madeChapters.length > 1 ? 's' : ''}`, 'success');
     setText('');
     onClose();
   };
-  const tasks = chapters.reduce((a, c) => a + c.items.length, 0);
+  const sectionsCount = parsed.chapters.reduce((a, c) => a + c.items.length, 0);
+  const pointsCount = parsed.chapters.reduce((a, c) => a + c.items.reduce((s, it) => s + (it.points?.length || 0), 0), 0);
   return (
     <Modal open={open} onClose={onClose} title="Coller le programme" wide>
       <div className="space-y-3">
-        <p className="text-sm text-mute">Copie le plan du cours (syllabus, sommaire du polycopié…) et colle-le : une ligne = un chapitre, une ligne qui commence par un tiret « - » = une tâche du chapitre au-dessus. Un lien dans une ligne y reste attaché.</p>
-        <label className="ui-btn inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm cursor-pointer hover:border-accent">
-          {reading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {reading ? 'Lecture du document…' : 'Depuis une photo ou un PDF du programme'}
-          <input type="file" accept="image/*,application/pdf" className="sr-only" disabled={reading} onChange={fromFile} />
-        </label>
-        <Textarea autoFocus rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder={'1. Introduction\n- Lire le chapitre 1\n- Exercices 1 à 5\n2. Le bilan https://drive.google.com/…\n3. Le compte de résultat'} />
-        {chapters.length > 0 && <p className="text-sm"><ClipboardPaste size={14} className="inline mr-1 text-accent" /> {chapters.length} chapitre{chapters.length > 1 ? 's' : ''}{tasks ? ` et ${tasks} tâche${tasks > 1 ? 's' : ''}` : ''} vont être ajoutés.</p>}
+        <p className="text-sm text-mute">Colle ton plan : `# Axe` (optionnel), `## Chapitre`, `**Section**`, et `- point clé`. Les plans simples (`Chapitre` puis `- tâche`) fonctionnent aussi.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="ui-btn inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm cursor-pointer hover:border-accent">
+            {reading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {reading ? 'Lecture du document…' : 'Depuis une photo ou un PDF du programme'}
+            <input type="file" accept="image/*,application/pdf" className="sr-only" disabled={reading} onChange={fromFile} />
+          </label>
+          {axes.length > 0 && parsed.axes.length === 0 && (
+            <div className="min-w-[14rem] flex-1">
+              <Select value={targetAxisId} onChange={(e) => setTargetAxisId(e.target.value)}
+                options={[{ value: '', label: '— Sans axe —' }, ...axes.map((ax) => ({ value: ax.id, label: `Dans : ${ax.title}` }))]} />
+            </div>
+          )}
+        </div>
+        <Textarea autoFocus rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder={'# Axe 1 : Bloc principal\n## Chapitre 1 : Fondamentaux\n**Section 1.1 : Premiers concepts**\n- Point clé 1\n- Point clé 2'} />
+        {(parsed.axes.length > 0 || parsed.chapters.length > 0) && (
+          <p className="text-sm">
+            <ClipboardPaste size={14} className="inline mr-1 text-accent" />
+            {[
+              parsed.axes.length ? `${parsed.axes.length} axe${parsed.axes.length > 1 ? 's' : ''}` : null,
+              parsed.chapters.length ? `${parsed.chapters.length} chapitre${parsed.chapters.length > 1 ? 's' : ''}` : null,
+              sectionsCount ? `${sectionsCount} ${pointsCount ? 'section' : 'tâche'}${sectionsCount > 1 ? 's' : ''}` : null,
+              pointsCount ? `${pointsCount} point${pointsCount > 1 ? 's' : ''} clé${pointsCount > 1 ? 's' : ''}` : null,
+            ].filter(Boolean).join(', ')} vont être ajoutés.
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Annuler</Button>
-          <Button type="button" disabled={!chapters.length} onClick={add}>Ajouter</Button>
+          <Button type="button" disabled={!parsed.chapters.length && !parsed.axes.length} onClick={add}>Ajouter</Button>
         </div>
       </div>
     </Modal>

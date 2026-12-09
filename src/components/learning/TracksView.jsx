@@ -113,7 +113,10 @@ function TrackCard({ c, weekMin, due, onStart, running }) {
         {c.level && c.trackType && <LevelLadder course={c} compact />}
         {c.goal && <p className="text-xs text-mute line-clamp-2">🎯 {c.goal}</p>}
         <div>
-          <div className="flex justify-between text-xs text-mute mb-1"><span>Feuille de route</span><span className="text-ink tabular-nums">{progress}%</span></div>
+          <div className="flex justify-between text-xs text-mute mb-1">
+            <span>Feuille de route{c.axes?.length ? ` · ${c.axes.length} axe(s) · ${c.chapters?.length || 0} chap.` : ''}</span>
+            <span className="text-ink tabular-nums">{progress}%</span>
+          </div>
           <ProgressBar value={progress} height={5} color={meta.color} />
           {next && <div className="text-xs text-mute mt-1 truncate">Ensuite : <span className="text-ink">{next.item.title}</span></div>}
         </div>

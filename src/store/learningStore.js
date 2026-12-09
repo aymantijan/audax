@@ -35,15 +35,25 @@ export const useLearningStore = create(
           actualGrade: null,
           chapters: (data.chapters || []).map((ch) => ({
             id: uid(),
+            axisId: ch.axisId || null,
             title: ch.title,
+            url: ch.url || null,
             coefficient: Number(ch.coefficient) || 1,
             checklistItems: (ch.checklistItems || []).map((it) => ({
               id: uid(),
               title: it.title,
+              url: it.url || null,
+              points: Array.isArray(it.points) ? it.points : [],
               coefficient: Number(it.coefficient) || 1,
               completed: false,
               completedDate: null,
             })),
+          })),
+          axes: (data.axes || []).map((ax) => ({
+            id: ax.id || uid(),
+            title: ax.title,
+            description: ax.description || '',
+            coefficient: Number(ax.coefficient) || 1,
           })),
           readings: data.readings || [],
           assignments: data.assignments || [],
@@ -205,15 +215,24 @@ export const useLearningStore = create(
         const term = { id: uid(), name: name || `${src.name} (copie)`, year: '', startDate: '', endDate: '', midtermsDate: '', createdAt: Date.now() };
         const moduleIds = {};
         const modules = a.modules.filter((m) => m.termId === id).map((m) => { const nm = { ...m, id: uid(), termId: term.id }; moduleIds[m.id] = nm.id; return nm; });
-        const courses = get().courses.filter((c) => c.termId === id && c.status !== 'dropped').map((c) => ({
-          ...c,
-          id: uid(), termId: term.id, moduleId: c.moduleId ? moduleIds[c.moduleId] || null : null,
-          status: 'active', actualGrade: null, targetGrade: null, completedAt: null, googleEventLink: null, updatedAt: Date.now(), createdAt: Date.now(),
-          slots: [], folderUrl: null,
-          evaluations: (c.evaluations || []).map((ev) => ({ ...ev, id: uid(), grade: null, retakeGrade: null, date: '' })),
-          chapters: (c.chapters || []).map((ch) => ({ ...ch, id: uid(), checklistItems: (ch.checklistItems || []).map((it) => ({ ...it, id: uid(), completed: false, completedDate: null })) })),
-          resources: [],
-        }));
+        const courses = get().courses.filter((c) => c.termId === id && c.status !== 'dropped').map((c) => {
+          const axisMap = {};
+          const axes = (c.axes || []).map((ax) => {
+            const nextId = uid();
+            axisMap[ax.id] = nextId;
+            return { ...ax, id: nextId };
+          });
+          return {
+            ...c,
+            id: uid(), termId: term.id, moduleId: c.moduleId ? moduleIds[c.moduleId] || null : null,
+            status: 'active', actualGrade: null, targetGrade: null, completedAt: null, googleEventLink: null, updatedAt: Date.now(), createdAt: Date.now(),
+            slots: [], folderUrl: null,
+            axes,
+            evaluations: (c.evaluations || []).map((ev) => ({ ...ev, id: uid(), grade: null, retakeGrade: null, date: '' })),
+            chapters: (c.chapters || []).map((ch) => ({ ...ch, id: uid(), axisId: ch.axisId ? axisMap[ch.axisId] || null : null, checklistItems: (ch.checklistItems || []).map((it) => ({ ...it, id: uid(), points: Array.isArray(it.points) ? [...it.points] : [], completed: false, completedDate: null })) })),
+            resources: [],
+          };
+        });
         set({ academic: { ...a, terms: [...a.terms, term], modules: [...a.modules, ...modules], settings: { ...a.settings, activeTermId: term.id } }, courses: [...get().courses, ...courses] });
         return { termId: term.id, courses: courses.length };
       },
