@@ -257,6 +257,19 @@ export function bestSleepWindow(energyLogs) {
   return { bedtime: minToHHMM(medianMin(bedMins)), wakeTime: minToHHMM(medianMin(wakeMins)), sampleSize: good.length, avgQuality };
 }
 
+// Fallback wake-time anchor from the most recent logged nights (regardless of
+// score), used when the user hasn't set an explicit wakeTimeTarget and doesn't
+// have 3+ high-scoring nights yet.
+export function recentWakeTimeAnchor(energyLogs, maxNights = 7) {
+  const recent = [...(energyLogs || [])]
+    .filter((l) => l.sleepData?.wakeTime)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, maxNights);
+  if (!recent.length) return null;
+  const wakeMins = recent.map((l) => timeToMin(l.sleepData.wakeTime)).filter((v) => v != null);
+  return wakeMins.length ? minToHHMM(medianMin(wakeMins)) : null;
+}
+
 // ---- Training-load-aware sleep target ----
 // General adult guidance is 7-9h/night (NSF's 2015 review of 133 meta-
 // analyses across ~3200 studies). Athletes / high training-load individuals
@@ -299,10 +312,17 @@ export function computeDailyTrainingLoad(workouts, dateKey) {
 }
 
 // Tonight's sleep-duration target, informed by TODAY's load, residual recovery
-// fatigue from the last 3 days (24–72h), and recent sleep debt. Extension toward
+// fatigue from the last 3 days (24–72h), today's planned program sessions,
+// imported daily activity (steps/kcal), and recent sleep debt. Extension toward
 // the athlete range is framed as an earlier bedtime rather than a later wake
 // time (NSF 2023 sleep-regularity consensus).
-export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFloor, { recentEnergyLogs = [] } = {}) {
+export function getSleepLoadTarget(
+  workouts,
+  dateKey,
+  wakeTimeAnchor,
+  programFloor,
+  { recentEnergyLogs = [], plannedSessions = [], activityDays = [] } = {}
+) {
   const today = computeDailyTrainingLoad(workouts, dateKey);
   const history = [];
   const d = new Date(dateKey + 'T12:00:00');
@@ -324,10 +344,20 @@ export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFlo
   const residualLoad = (last3[0] || 0) * 0.65 + (last3[1] || 0) * 0.4 + (last3[2] || 0) * 0.25;
   const effectiveToday = today > 0 ? today + (last3[0] || 0) * 0.25 + (last3[1] || 0) * 0.1 : 0;
 
+  // Imported high-activity days (Apple Health / Google Fit): >= 10k steps or >= 500 active kcal
+  const todayActivity = (activityDays || []).find((a) => a.date === dateKey);
+  const activeDayDetected = Boolean(
+    todayActivity && ((Number(todayActivity.steps) || 0) >= 10000 || (Number(todayActivity.activeKcal) || 0) >= 500)
+  );
+
   let tier, targetMin, targetMax;
   if (today === 0) {
     if (recentTrainingDays === 0) {
-      tier = 'rest'; targetMin = 7; targetMax = 8;
+      if (activeDayDetected) {
+        tier = 'light'; targetMin = 7.5; targetMax = 8.5;
+      } else {
+        tier = 'rest'; targetMin = 7; targetMax = 8;
+      }
     } else if (recentTrainingDays >= 3 || (avg > 0 && last3[0] >= avg * 1.25)) {
       tier = 'recovery'; targetMin = 8.5; targetMax = 9.5;
     } else if (recentTrainingDays >= 2 || (avg > 0 && residualLoad >= avg * 0.7)) {
@@ -343,6 +373,28 @@ export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFlo
     tier = 'normal'; targetMin = 7.5; targetMax = 9;
   } else {
     tier = 'light'; targetMin = 7; targetMax = 8.5;
+  }
+
+  // Today's planned program sessions (not yet logged): anticipate recovery need
+  // so a scheduled training day doesn't show as a rest day before the workout
+  // is logged. Never lowers an already-higher residual recovery target.
+  const activePlanned = (plannedSessions || []).filter((e) => e && !e.cancelled && !e.moved && !e.logged);
+  const plannedSessionNames = activePlanned.map((e) => e.session?.name || e.name).filter(Boolean);
+  let plannedApplied = false;
+  if (today === 0 && activePlanned.length > 0) {
+    const hasHeavyPlanned = activePlanned.some((e) => {
+      const cat = String(e.session?.category || e.session?.type || e.category || '').toLowerCase();
+      const dur = Number(e.duration_min ?? e.session?.estimated_duration_min ?? 0);
+      return ['strength', 'gym', 'cardio', 'sport', 'hypertrophy', 'power'].includes(cat) || dur >= 40;
+    });
+    const plannedMin = hasHeavyPlanned ? 8 : 7.5;
+    const plannedMax = hasHeavyPlanned ? 9 : 8.5;
+    if (plannedMin > targetMin || plannedMax > targetMax || tier === 'rest') {
+      plannedApplied = true;
+      targetMin = Math.max(targetMin, plannedMin);
+      targetMax = Math.max(targetMax, plannedMax);
+      if (tier === 'rest') tier = 'planned';
+    }
   }
 
   // Recent sleep debt: if the last 3 logged nights averaged under 7h, bump target by +0.5h (capped at 10h).
@@ -381,6 +433,7 @@ export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFlo
     tier, targetMin, targetMax,
     todayLoad: r1(today), avgLoad: r1(avg), residualLoad: r1(residualLoad), recentTrainingDays,
     bedtimeSuggestion, floorApplied, sleepDebtApplied,
+    plannedApplied, plannedSessionNames, activeDayDetected,
   };
 }
 

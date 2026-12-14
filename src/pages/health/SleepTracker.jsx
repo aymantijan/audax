@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Moon, BedDouble } from 'lucide-react';
+import { Moon, BedDouble, AlarmClock, RotateCcw } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
 import { useHabitStore } from '../../store/habitStore';
 import { useHealthStore } from '../../store/healthStore';
+import { useProgramStore } from '../../store/programStore';
 import { SLEEP_BAND_COLOR } from '../../utils/sleep-quality';
-import { Card, Button, EmptyState } from '../../components/common/ui';
+import { todayKey } from '../../utils/formatters';
+import { Card, Button, EmptyState, Input } from '../../components/common/ui';
 import { tooltipStyle } from '../../components/common/chart-theme';
 
 
@@ -13,6 +15,7 @@ const TIER_COPY = {
   high: { label: 'Grosse journée d\'entraînement', color: 'var(--warning)', note: "Ta charge d'aujourd'hui (Muscu + Cardio + Sport) est nettement au-dessus de ta moyenne récente — la littérature sur les athlètes situe le besoin réel de récupération plutôt entre 9 et 10h ces jours-là, contre 7-9h en général." },
   normal: { label: 'Journée d\'entraînement normale', color: 'var(--accent-primary)', note: "Charge dans ta moyenne habituelle — vise 7,5 à 9h cette nuit pour bien récupérer." },
   light: { label: 'Journée légère', color: 'var(--text-secondary)', note: "Charge en dessous de ta moyenne récente — vise plutôt le bas de la fourchette ci-dessus." },
+  planned: { label: 'Séance prévue aujourd\'hui', color: 'var(--accent-primary)', note: "Tu n'as pas encore enregistré ta séance du jour, mais ton programme prévoit de l'entraînement aujourd'hui — la cible de sommeil anticipe déjà ta récupération de ce soir." },
   recovery: { label: 'Récupération post-entraînement', color: 'var(--accent-primary)', note: "Pas de séance aujourd'hui, mais tu t'es entraîné sur les 1 à 3 derniers jours — la récupération musculaire et nerveuse s'étale sur 24 à 72h, d'où une cible de sommeil relevée ce soir." },
   rest: { label: 'Jour de repos', color: 'var(--text-secondary)', note: "Aucune séance enregistrée sur les 3 derniers jours." },
 };
@@ -22,12 +25,37 @@ const TIER_COPY = {
 // and the synergy score already depend on that single entry point.
 export default function SleepTracker() {
   const energyLogs = useHabitStore((s) => s.energyLogs);
-  const { getSleepWindow, getSleepTarget, healthProfile, getPregnancyInfo } = useHealthStore();
+  const { getSleepWindow, getSleepTarget, healthProfile, setHealthProfile, getPregnancyInfo } = useHealthStore();
+  const activeProgram = useProgramStore((s) => s.activeProgram);
+  const phases = useProgramStore((s) => s.phases);
+  const weeklyByPhase = useProgramStore((s) => s.weeklyByPhase);
+  const getScheduleForDate = useProgramStore((s) => s.getScheduleForDate);
   const navigate = useNavigate();
+
+  const today = todayKey();
+  const plannedSessions = useMemo(() => {
+    if (!activeProgram) return [];
+    return getScheduleForDate(today) || [];
+  }, [activeProgram, phases, weeklyByPhase, getScheduleForDate, today]);
+
+  const programDaysPerWeek = useMemo(() => {
+    if (!activeProgram || !phases?.length) return null;
+    const phase = phases.find((p) => p.start_date <= today && p.end_date >= today) || phases[0];
+    const weekly = phase ? weeklyByPhase[phase.id] || [] : [];
+    const count = weekly.filter((d) => !d.is_rest_day && (d.session_ids || []).length > 0).length;
+    return count > 0 ? count : null;
+  }, [activeProgram, phases, weeklyByPhase, today]);
+
   const window_ = getSleepWindow();
-  const target = getSleepTarget();
-  const tierInfo = TIER_COPY[target.tier];
+  const target = getSleepTarget({ plannedSessions, programDaysPerWeek });
+  const tierInfo = TIER_COPY[target.tier] || TIER_COPY.rest;
   const pregnancyInfo = getPregnancyInfo();
+  const wakeSourceLabel =
+    target.wakeTimeSource === 'custom'
+      ? `réveil visé ${target.wakeTimeUsed}`
+      : target.wakeTimeSource === 'recent'
+      ? `réveil récent ${target.wakeTimeUsed}`
+      : `réveil habituel ${target.wakeTimeUsed} inchangé`;
   const lifeStageSleepNote =
     pregnancyInfo?.trimester === 3
       ? "3e trimestre : le sommeil continu est souvent plus difficile (inconfort physique, envies fréquentes) — la durée cible reste la même, mais des réveils fréquents ne sont pas un échec de discipline."
@@ -54,25 +82,59 @@ export default function SleepTracker() {
   return (
     <div className="space-y-6">
       <Card title="Sommeil recommandé ce soir" action={<span className="text-xs font-medium" style={{ color: tierInfo.color }}>{tierInfo.label}</span>}>
-        <div className="flex items-center gap-6 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Moon size={20} className="text-accent shrink-0" />
-            <div>
-              <div className="text-xl font-bold">{target.targetMin}–{target.targetMax}h</div>
-              <div className="text-xs text-mute">cette nuit</div>
-            </div>
-          </div>
-          {target.bedtimeSuggestion && (
+        <div className="flex items-center justify-between gap-6 flex-wrap">
+          <div className="flex items-center gap-6 flex-wrap">
             <div className="flex items-center gap-2">
-              <BedDouble size={20} className="text-accent shrink-0" />
+              <Moon size={20} className="text-accent shrink-0" />
               <div>
-                <div className="text-xl font-bold">{target.bedtimeSuggestion}</div>
-                <div className="text-xs text-mute">coucher suggéré (réveil habituel {window_?.wakeTime} inchangé)</div>
+                <div className="text-xl font-bold">{target.targetMin}–{target.targetMax}h</div>
+                <div className="text-xs text-mute">cette nuit</div>
               </div>
             </div>
-          )}
+            {target.bedtimeSuggestion && (
+              <div className="flex items-center gap-2">
+                <BedDouble size={20} className="text-accent shrink-0" />
+                <div>
+                  <div className="text-xl font-bold">{target.bedtimeSuggestion}</div>
+                  <div className="text-xs text-mute">coucher suggéré ({wakeSourceLabel})</div>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <AlarmClock size={16} className="text-mute shrink-0" />
+            <label className="text-xs text-mute whitespace-nowrap" htmlFor="wake-time-target">Réveil cible</label>
+            <Input
+              id="wake-time-target"
+              type="time"
+              className="w-28"
+              value={healthProfile.wakeTimeTarget || target.wakeTimeUsed || ''}
+              onChange={(e) => setHealthProfile({ wakeTimeTarget: e.target.value || null })}
+            />
+            {healthProfile.wakeTimeTarget && (
+              <button
+                type="button"
+                onClick={() => setHealthProfile({ wakeTimeTarget: null })}
+                title="Revenir au réveil détecté automatiquement"
+                aria-label="Revenir au réveil détecté automatiquement"
+                className="p-1.5 rounded-lg border border-line text-mute hover:text-ink hover:border-accent transition-colors cursor-pointer"
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+          </div>
         </div>
         <p className="text-xs text-mute mt-3">{tierInfo.note}</p>
+        {target.plannedApplied && target.plannedSessionNames?.length > 0 && (
+          <p className="text-xs text-accent mt-1">
+            Programme du jour pris en compte : <span className="font-medium">{target.plannedSessionNames.join(', ')}</span>.
+          </p>
+        )}
+        {target.activeDayDetected && target.todayLoad === 0 && (
+          <p className="text-xs text-mute mt-1">
+            Journée active détectée via tes pas / calories actives importées.
+          </p>
+        )}
         {target.sleepDebtApplied && (
           <p className="text-xs text-warning mt-1">
             Dette de sommeil récente détectée (moyenne &lt; 7h sur tes dernières nuits) : +30 min ajoutées à la cible ce soir.

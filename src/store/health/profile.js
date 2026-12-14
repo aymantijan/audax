@@ -26,6 +26,7 @@ export const profileSlice = (set, get) => ({
         // postpartumStartDate is the birth date; breastfeeding is null until
         // explicitly answered (postpartum alone doesn't imply it either way).
         lifeStage: 'none', pregnancyStartDate: null, postpartumStartDate: null, breastfeeding: null,
+        wakeTimeTarget: null,
         reminderPrefs: { weighInTime: null, mealWindows: [], waterReminderGapMin: 180, bedtimeTarget: null },
         completedAt: null, lastRecomputedAt: null,
       },
@@ -43,6 +44,7 @@ export const profileSlice = (set, get) => ({
           activityLevel: null, dietGoal: null, budgetTier: null, dietaryRestrictions: [], mealsPerDay: null,
           cycleTrackingEnabled: null, maleTrackingEnabled: null, hormonalContraception: false,
           lifeStage: 'none', pregnancyStartDate: null, postpartumStartDate: null, breastfeeding: null,
+          wakeTimeTarget: null,
           reminderPrefs: { weighInTime: null, mealWindows: [], waterReminderGapMin: 180, bedtimeTarget: null },
           completedAt: null, lastRecomputedAt: null,
         },

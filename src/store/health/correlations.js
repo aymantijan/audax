@@ -1,7 +1,7 @@
 // Slice of healthStore.js (split mechanically, F3 — see scripts in the plan):
 // section text moved verbatim, composed back in ../healthStore.js.
 import { todayKey } from '../../utils/formatters';
-import { pearsonCorrelation, bestSleepWindow, getSleepLoadTarget, estimate1RM } from '../../utils/health-science';
+import { pearsonCorrelation, bestSleepWindow, recentWakeTimeAnchor, getSleepLoadTarget, estimate1RM } from '../../utils/health-science';
 import { useHabitStore } from '../habitStore';
 import { useAccountingStore } from '../accountingStore';
 import { dayMs, r1 } from './helpers';
@@ -239,13 +239,23 @@ export const correlationsSlice = (set, get) => ({
       // phase (menstrual/luteal are associated with more fragmented sleep —
       // a soft heuristic bump, not a hard clinical number) — taking the max
       // of each so either alone is enough to raise the target.
-      getSleepTarget: () => {
+      getSleepTarget: ({ plannedSessions = [], programDaysPerWeek = null } = {}) => {
         const energyLogs = useHabitStore.getState().energyLogs;
         const window_ = get().getSleepWindow();
         const cycleCoaching = get().getCyclePhaseCoaching();
         const floorParts = [];
-        if (Number(get().healthProfile?.daysPerWeek) >= 5) {
-          floorParts.push({ min: 8, max: 9, reason: 'rythme d’entraînement élevé (5+ j/sem.)' });
+        const effectiveDaysPerWeek = Math.max(
+          Number(get().healthProfile?.daysPerWeek) || 0,
+          Number(programDaysPerWeek) || 0
+        );
+        if (effectiveDaysPerWeek >= 5) {
+          floorParts.push({
+            min: 8,
+            max: 9,
+            reason: programDaysPerWeek >= 5 && !(Number(get().healthProfile?.daysPerWeek) >= 5)
+              ? `programme actif (${programDaysPerWeek} j/sem.)`
+              : 'rythme d’entraînement élevé (5+ j/sem.)',
+          });
         }
         // Luteal-phase floor assumes a real progesterone rise, which hormonal
         // contraception generally suppresses — the bleed-window (menstrual)
@@ -258,8 +268,18 @@ export const correlationsSlice = (set, get) => ({
         const combinedFloor = floorParts.length
           ? { min: Math.max(...floorParts.map((f) => f.min)), max: Math.max(...floorParts.map((f) => f.max)) }
           : null;
-        const target = getSleepLoadTarget(get().workouts, todayKey(), window_?.wakeTime || null, combinedFloor, { recentEnergyLogs: energyLogs });
-        return { ...target, floorReasons: floorParts.map((f) => f.reason) };
+
+        const customWake = get().healthProfile?.wakeTimeTarget || null;
+        const recentWake = recentWakeTimeAnchor(energyLogs);
+        const wakeTimeUsed = customWake || window_?.wakeTime || recentWake || null;
+        const wakeTimeSource = customWake ? 'custom' : window_?.wakeTime ? 'bestWindow' : recentWake ? 'recent' : null;
+
+        const target = getSleepLoadTarget(get().workouts, todayKey(), wakeTimeUsed, combinedFloor, {
+          recentEnergyLogs: energyLogs,
+          plannedSessions,
+          activityDays: get().activityDays,
+        });
+        return { ...target, wakeTimeUsed, wakeTimeSource, floorReasons: floorParts.map((f) => f.reason) };
       },
 
       // Auto-generated trailing-N-day summary — shared by the annual report and

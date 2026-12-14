@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateSleepScore } from '../src/utils/sleep-quality.js';
 import { computeSleepConsistency } from '../src/utils/health-chrono.js';
-import { bestSleepWindow, computeDailyTrainingLoad, getSleepLoadTarget } from '../src/utils/health-science.js';
+import { bestSleepWindow, recentWakeTimeAnchor, computeDailyTrainingLoad, getSleepLoadTarget } from '../src/utils/health-science.js';
 import { checkTrendingOvertrainingRisk } from '../src/utils/health-predictions.js';
 import { AppleHealthParser, mergeHealthImport } from '../src/utils/health-import.js';
 import { BADGE_DEFS } from '../src/store/health/helpers.js';
@@ -80,6 +80,49 @@ test('getSleepLoadTarget accounts for training 1–3 days ago, sport, bodyweight
   assert.equal(restWithDebt.sleepDebtApplied, true);
   assert.equal(restWithDebt.targetMax, 8.5);
   assert.equal(restWithDebt.bedtimeSuggestion, '22:30');
+});
+
+test('getSleepLoadTarget anticipates planned program sessions, high-step days, and custom wake anchor', () => {
+  // Planned heavy session today (not yet logged) raises rest day to 8-9h (planned tier)
+  const planned = getSleepLoadTarget([], '2026-12-13', '09:00', null, {
+    plannedSessions: [{ session: { name: 'LEGS B', category: 'strength', estimated_duration_min: 65 }, cancelled: false, moved: false, logged: null }],
+  });
+  assert.equal(planned.tier, 'planned');
+  assert.equal(planned.plannedApplied, true);
+  assert.deepEqual(planned.plannedSessionNames, ['LEGS B']);
+  assert.equal(planned.targetMin, 8);
+  assert.equal(planned.targetMax, 9);
+  assert.equal(planned.bedtimeSuggestion, '00:00');
+
+  // High-step imported day (>=10k steps) is not treated as a sedentary rest day
+  const active = getSleepLoadTarget([], '2026-12-13', '07:00', null, {
+    activityDays: [{ date: '2026-12-13', steps: 12400, activeKcal: 420 }],
+  });
+  assert.equal(active.activeDayDetected, true);
+  assert.equal(active.tier, 'light');
+  assert.equal(active.targetMax, 8.5);
+  assert.equal(active.bedtimeSuggestion, '22:30');
+
+  // recentWakeTimeAnchor falls back to median of recent nights regardless of score
+  const anchor = recentWakeTimeAnchor([
+    { date: '2026-12-11', sleepData: { wakeTime: '11:00', sleepQualityScore: 5.5 } },
+    { date: '2026-12-12', sleepData: { wakeTime: '09:30', sleepQualityScore: 7 } },
+    { date: '2026-12-13', sleepData: { wakeTime: '10:00', sleepQualityScore: 5 } },
+  ]);
+  assert.equal(anchor, '10:00');
+
+  // Store-level getSleepTarget respects custom wakeTimeTarget and programDaysPerWeek >= 5
+  const s = useHealthStore.getState();
+  s.resetAll();
+  s.setHealthProfile({ wakeTimeTarget: '08:30' });
+  const t = useHealthStore.getState().getSleepTarget({
+    programDaysPerWeek: 6,
+    plannedSessions: [{ session: { name: 'LEGS B', estimated_duration_min: 65 } }],
+  });
+  assert.equal(t.wakeTimeUsed, '08:30');
+  assert.equal(t.wakeTimeSource, 'custom');
+  assert.equal(t.targetMax, 9);
+  assert.equal(t.bedtimeSuggestion, '23:30');
 });
 
 test('deadlift-king badge checks sets[].weight and French name', () => {

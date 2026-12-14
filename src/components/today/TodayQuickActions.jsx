@@ -25,8 +25,6 @@ export function QuickCheckinPresets({ today, onOpenFull }) {
       energyStartLevel: preset.energy,
       sleepData: {
         sleepHours: preset.sleepHours,
-        sleepStartTime: '23:30',
-        wakeTime: '07:00',
         sleepQualityScore: preset.sleepScore,
       },
       stressLevel: preset.stress,
