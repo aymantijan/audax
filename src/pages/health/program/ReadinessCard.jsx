@@ -3,6 +3,7 @@ import { Gauge, CheckCircle2, MinusCircle, AlertOctagon, AlertTriangle } from 'l
 import { Card, Badge } from '../../../components/common/ui';
 import { useHealthStore } from '../../../store/healthStore';
 import { useHabitStore } from '../../../store/habitStore';
+import { todayKey } from '../../../utils/formatters';
 
 import Term from '../../../components/common/Term';
 /**
@@ -34,15 +35,17 @@ export function tierFor(score) {
 export default function ReadinessCard() {
   // Subscribe to the underlying data so the card recomputes on new logs.
   const workouts = useHealthStore((s) => s.workouts);
+  const recoveryLogs = useHealthStore((s) => s.recoveryLogs);
+  const nutritionLogs = useHealthStore((s) => s.nutritionLogs);
   const energyLogs = useHabitStore((s) => s.energyLogs);
   const getReadiness = useHealthStore((s) => s.getReadiness);
   const getOvertrainingAlerts = useHealthStore((s) => s.getOvertrainingAlerts);
 
-  const readiness = useMemo(() => getReadiness(), [workouts, energyLogs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readiness = useMemo(() => getReadiness(), [workouts, recoveryLogs, nutritionLogs, energyLogs]); // eslint-disable-line react-hooks/exhaustive-deps
   const alerts = useMemo(() => getOvertrainingAlerts(), [workouts, energyLogs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const score = readiness?.score ?? null;
-  const hasCheckIn = (energyLogs || []).some((l) => l.date === new Date().toISOString().slice(0, 10));
+  const hasCheckIn = (energyLogs || []).some((l) => l.date === todayKey());
   const tier = score != null ? tierFor(score) : null;
   const dangerCount = alerts.filter((a) => a.level === 'danger').length;
   const mandatoryPause = dangerCount >= 2;

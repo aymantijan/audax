@@ -3,7 +3,7 @@ import { Plus, Trash2, Pencil, Dumbbell, Trophy, Library, CalendarPlus, X, Searc
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useHealthStore } from '../../store/healthStore';
 import { todayKey } from '../../utils/formatters';
-import { kgToLb, lbToKg } from '../../utils/health-science';
+import { kgToLb, lbToKg, estimate1RM } from '../../utils/health-science';
 import { GYM_SESSION_TYPES, SMALL_MUSCLE_OPTIONS, labelFor } from '../../utils/workout-types';
 import { searchExercises, suggestExercises } from '../../utils/exercise-library';
 import { INJURY_EXCLUSION_MAP } from '../../utils/injury-exclusions';
@@ -17,7 +17,7 @@ import Term from '../../components/common/Term';
 const blankSet = () => ({ reps: '', weight: '', rpe: 7, form: 'Good' });
 
 export default function GymLogging({ pendingPrompt }) {
-  const { workouts, logGymSession, editGymSession, deleteSession, getPRs, getWorkoutVolumeSeries, getEstimated1RMs, getExerciseLibrary, weightUnit, setWeightUnit, healthProfile, getStrengthPredictions } = useHealthStore();
+  const { workouts, logGymSession, editGymSession, deleteSession, deleteWorkout, getPRs, getWorkoutVolumeSeries, getEstimated1RMs, getExerciseLibrary, weightUnit, setWeightUnit, healthProfile, getStrengthPredictions } = useHealthStore();
   // Old curated-program logger removed — Programme v2 (Supabase) handles this.
   const [freeMode, setFreeMode] = useState(false);
 
@@ -133,13 +133,20 @@ export default function GymLogging({ pendingPrompt }) {
     const seen = new Set();
     const items = [];
     for (const w of list) {
-      if (!w.sessionId || seen.has(w.sessionId)) continue;
-      seen.add(w.sessionId);
-      const group = list.filter((x) => x.sessionId === w.sessionId);
-      items.push({ sessionId: w.sessionId, date: w.date, sessionType: w.sessionType, exercises: group, createdAt: w.createdAt });
+      if (w.sessionId) {
+        if (seen.has(w.sessionId)) continue;
+        seen.add(w.sessionId);
+        const group = list.filter((x) => x.sessionId === w.sessionId);
+        items.push({ sessionId: w.sessionId, date: w.date, sessionType: w.sessionType, exercises: group, createdAt: w.createdAt });
+      } else {
+        // Standalone strength entry (e.g. logged via assistant or legacy path)
+        items.push({ sessionId: `standalone:${w.id}`, standaloneId: w.id, date: w.date, sessionType: w.sessionType, exercises: [w], createdAt: w.createdAt || 0 });
+      }
     }
     return items.sort((a, b) => b.createdAt - a.createdAt);
   };
+
+  const removeSessionItem = (item) => (item.standaloneId ? deleteWorkout(item.standaloneId) : deleteSession(item.sessionId));
 
   const todayItems = groupItems(gymWorkouts.filter((w) => w.date === today));
   const historyItems = groupItems([...gymWorkouts].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 60)).slice(0, 20);
@@ -153,11 +160,17 @@ export default function GymLogging({ pendingPrompt }) {
     return gymWorkouts
       .filter((w) => w.exercise === progressExercise)
       .sort((a, b) => (a.date < b.date ? -1 : 1))
-      .map((w) => ({
-        date: w.date.slice(5),
-        maxWeight: dispW(Math.max(0, ...(w.sets || []).map((s) => Number(s.weight) || 0))),
-        volume: (w.sets || []).reduce((a, s) => a + (Number(s.reps) || 0) * (Number(s.weight) || 0), 0),
-      }));
+      .map((w) => {
+        const sets = w.sets || [];
+        const maxW = Math.max(0, ...sets.map((s) => Number(s.weight) || 0));
+        const best1RM = Math.max(0, ...sets.map((s) => estimate1RM(Number(s.weight) || 0, Number(s.reps) || 0)));
+        return {
+          date: w.date.slice(5),
+          maxWeight: dispW(maxW),
+          est1RM: dispW(best1RM),
+          volume: sets.reduce((a, s) => a + (Number(s.reps) || 0) * (Number(s.weight) || 0), 0),
+        };
+      });
   }, [gymWorkouts, progressExercise, weightUnit]);
 
   // Dashed projection points appended after the real history — a linear-
@@ -324,7 +337,7 @@ export default function GymLogging({ pendingPrompt }) {
         {todayItems.length ? (
           <ul className="space-y-2">
             {todayItems.map((item) => (
-              <SessionRow key={item.sessionId} item={item} onDelete={() => deleteWithUndo(null, () => deleteSession(item.sessionId))} onEdit={() => startEditSession(item)} />
+              <SessionRow key={item.sessionId} item={item} onDelete={() => deleteWithUndo(null, () => removeSessionItem(item))} onEdit={item.standaloneId ? undefined : () => startEditSession(item)} />
             ))}
           </ul>
         ) : (
@@ -373,9 +386,10 @@ export default function GymLogging({ pendingPrompt }) {
                 <XAxis dataKey="date" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
                 <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
                 <Tooltip {...tooltipStyle} />
-                <Line type="monotone" dataKey="maxWeight" name={`Poids max (${weightUnit})`} stroke="var(--accent-primary)" strokeWidth={2} dot connectNulls />
+                <Line type="monotone" dataKey="est1RM" name={`1RM estimé (${weightUnit})`} stroke="var(--accent-primary)" strokeWidth={2} dot connectNulls />
+                <Line type="monotone" dataKey="maxWeight" name={`Poids max (${weightUnit})`} stroke="var(--text-secondary)" strokeWidth={1.5} strokeOpacity={0.6} dot={false} connectNulls />
                 {projectionData.length > 0 && (
-                  <Line type="monotone" dataKey="projected" name="Projection (1RM estimé)" stroke="#7c5cff" strokeWidth={2} strokeDasharray="5 4" dot connectNulls />
+                  <Line type="monotone" dataKey="projected" name={`Projection 1RM (${weightUnit})`} stroke="#7c5cff" strokeWidth={2} strokeDasharray="5 4" dot connectNulls />
                 )}
               </LineChart>
             </ResponsiveContainer>
@@ -423,7 +437,7 @@ export default function GymLogging({ pendingPrompt }) {
         {historyItems.length ? (
           <ul className="space-y-2">
             {historyItems.map((item) => (
-              <SessionRow key={item.sessionId} item={item} onDelete={() => deleteWithUndo(null, () => deleteSession(item.sessionId))} onEdit={() => startEditSession(item)} showDate />
+              <SessionRow key={item.sessionId} item={item} onDelete={() => deleteWithUndo(null, () => removeSessionItem(item))} onEdit={item.standaloneId ? undefined : () => startEditSession(item)} showDate />
             ))}
           </ul>
         ) : (

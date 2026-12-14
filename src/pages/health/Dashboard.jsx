@@ -15,7 +15,7 @@ import HealthImportCard from '../../components/health/HealthImportCard';
 
 import Term from '../../components/common/Term';
 export default function Dashboard({ goTo }) {
-  const { getReadiness, getCoachRecommendation, refreshAICoach, askHealthQuestion, getOvertrainingAlerts, getTodayNutrition, getBadges, workouts, logWorkout, logWater, getWeeklyDigest, reminders, setRemindersEnabled, healthProfile, getTrendAlerts, getWeekOverWeekDelta, getActivityHeatmap, nutritionPlans, proteinTargetG, waterLogs, waterTargetMl, getGoalsWithProgress } = useHealthStore();
+  const { getReadiness, getCoachRecommendation, refreshAICoach, askHealthQuestion, getOvertrainingAlerts, getTodayNutrition, getBadges, workouts, logWater, getTodayWaterMl, getWeeklyDigest, reminders, setRemindersEnabled, healthProfile, getTrendAlerts, getWeekOverWeekDelta, getActivityHeatmap, nutritionPlans, proteinTargetG, waterTargetMl, getGoalsWithProgress } = useHealthStore();
   const programAvailable = useProgramStore((s) => s.available);
   const activeProgram = useProgramStore((s) => s.activeProgram);
   useEffect(() => { if (programAvailable) useProgramStore.getState().initialize(); }, [programAvailable]);
@@ -78,7 +78,7 @@ export default function Dashboard({ goTo }) {
 
   const tier = tierFor(readiness.score);
   const activePlan = (nutritionPlans || []).find((p) => p.active);
-  const waterToday = (waterLogs || []).filter((w) => w.date === today).reduce((a, w) => a + (Number(w.amountMl) || 0), 0);
+  const waterToday = getTodayWaterMl(today);
   const nutritionRows = [
     { label: 'Calories', value: nutrition.totals.kcal, target: activePlan?.targetKcal, unit: 'kcal', color: 'var(--accent-primary)' },
     { label: 'Protéines', value: nutrition.totals.protein, target: activePlan?.targetMacros?.proteinG ?? proteinTargetG, unit: 'g', color: 'var(--success)' },
@@ -135,7 +135,7 @@ export default function Dashboard({ goTo }) {
               ) : (
                 <div className="flex flex-wrap gap-3">
                   <Button onClick={() => goTo?.('workout')}>Commencer une séance</Button>
-                  <Button variant="secondary" onClick={() => logWorkout({ type: 'cardio', exercise: 'Rest day', durationMin: 0, quality: null, notes: 'Skipped' })}>Pas de séance aujourd’hui</Button>
+                  <Button variant="secondary" onClick={() => goTo?.('recovery')}>Jour de repos · Récupération</Button>
                 </div>
               )}
             </Card>

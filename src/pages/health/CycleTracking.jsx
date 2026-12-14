@@ -3,6 +3,7 @@ import { Trash2, Plus, X, Sparkles, Dumbbell, Pencil } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useHealthStore } from '../../store/healthStore';
 import { useHabitStore } from '../../store/habitStore';
+import { useProgramStore } from '../../store/programStore';
 import { CYCLE_PHASE_LABEL, CYCLE_PHASE_COLOR, estimateCycleLength } from '../../utils/health-science';
 import { fmtDateShort, todayKey } from '../../utils/formatters';
 import { Card, Button, Field, Input, Select, Badge, EmptyState } from '../../components/common/ui';
@@ -61,7 +62,7 @@ export default function CycleTracking() {
   const phase = getCyclePhase();
   const coaching = getCyclePhaseCoaching();
   const healthFlag = getCycleHealthFlag();
-  const activeProgram = null; // old curated program system removed — will be re-linked with Programme v2
+  const activeProgram = useProgramStore((s) => s.activeProgram);
   const allSymptoms = [...SYMPTOMS, ...(['perimenopause', 'menopause'].includes(lifeStage) ? MENOPAUSE_SYMPTOMS : []), ...customCycleSymptoms];
 
   // Symptom "severity" proxied by count of symptoms logged per entry — a
@@ -155,9 +156,9 @@ export default function CycleTracking() {
     if (!cycleLogs.length) return null;
     const lastStart = [...cycleLogs].map((c) => c.date).sort().at(-1);
     const len = (cycleLogs.length >= 2 ? estimateCycleLength(cycleLogs.map((c) => c.date).sort()) : null) || 28;
-    const d = new Date(lastStart + 'T00:00:00');
+    const d = new Date(lastStart + 'T12:00:00');
     d.setDate(d.getDate() + len);
-    return d.toISOString().slice(0, 10);
+    return todayKey(d);
   }, [cycleLogs]);
 
   return (
@@ -244,8 +245,8 @@ export default function CycleTracking() {
         <Card title="Phase actuelle">
           <div className="flex items-center gap-4 flex-wrap">
             <Badge color={CYCLE_PHASE_COLOR[phase.phase]}>{CYCLE_PHASE_LABEL[phase.phase]}</Badge>
-            {phase.dayOfCycle && <span className="text-sm text-mute">Day {phase.dayOfCycle} of ~{phase.cycleLength}</span>}
-            {predictedNext && <span className="text-sm text-mute">· Next period expected ~{fmtDateShort(predictedNext)}</span>}
+            {phase.dayOfCycle && <span className="text-sm text-mute">Jour {phase.dayOfCycle} sur ~{phase.cycleLength}</span>}
+            {predictedNext && <span className="text-sm text-mute">· Prochaines règles estimées ~{fmtDateShort(predictedNext)}</span>}
           </div>
         </Card>
       )}
@@ -282,7 +283,7 @@ export default function CycleTracking() {
 
       {openPeriod && (
         <div className="flex items-center justify-between gap-3 border border-line rounded-lg px-4 py-3 bg-card">
-          <span className="text-sm">Period started {fmtDateShort(openPeriod.date)} — still open.</span>
+          <span className="text-sm">Règles commencées le {fmtDateShort(openPeriod.date)} — en cours.</span>
           <div className="flex items-center gap-2">
             <input
               type="date"
@@ -292,7 +293,7 @@ export default function CycleTracking() {
               onChange={(e) => e.target.value && setEndDate(e.target.value)}
               className="bg-surface border border-line rounded px-1.5 py-0.5 text-xs text-ink cursor-pointer"
             />
-            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => markPeriodEnd(openPeriod.id, endDate)}>Mark ended</Button>
+            <Button variant="secondary" className="!px-3 !py-1.5 text-xs" onClick={() => markPeriodEnd(openPeriod.id, endDate)}>Marquer terminées</Button>
           </div>
         </div>
       )}

@@ -15,6 +15,7 @@ const CORRELATIONS = [
 
 export default function Analytics() {
   const {
+    workouts, nutritionLogs, bodyComp, recoveryLogs,
     getCorrelations, getWeightPrediction, getBadges, getHabitEnergyCorrelations, getStressSpendingSeries, getRpeRepsScatter, getAnnualReport,
     getMetricRegistry, getCustomCorrelation,
   } = useHealthStore();
@@ -28,7 +29,7 @@ export default function Analytics() {
   const registry = getMetricRegistry();
   const [metricA, setMetricA] = useState('sleepQuality');
   const [metricB, setMetricB] = useState('energy');
-  const custom = useMemo(() => getCustomCorrelation(metricA, metricB), [metricA, metricB, getCustomCorrelation]);
+  const custom = useMemo(() => getCustomCorrelation(metricA, metricB), [metricA, metricB, getCustomCorrelation, workouts, nutritionLogs, bodyComp, recoveryLogs]);
   const customStrength = correlationStrength(custom.r);
   const labelFor = (key) => registry.find((m) => m.value === key)?.label || key;
 
@@ -64,7 +65,7 @@ export default function Analytics() {
         )}
       </Card>
 
-      <Card title="Cross-Domain Correlations">
+      <Card title="Corrélations transversales">
         <div className="space-y-3">
           {CORRELATIONS.map((c) => {
             const r = correlations[c.key];
@@ -143,23 +144,23 @@ export default function Analytics() {
             </div>
           ))}
         </div>
-        <div className="text-xs text-mute mt-2">Confidence: {prediction.confidence}%</div>
+        <div className="text-xs text-mute mt-2">Confiance : {prediction.confidence}%</div>
       </Card>
 
-      <Card title="Annual Health Report" action={<Badge>Auto-generated</Badge>}>
+      <Card title="Bilan santé annuel" action={<Badge>Auto-généré</Badge>}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
           <div><div className="text-xs text-mute mb-1">Jours renseignés</div><div className="text-lg font-semibold">{annual.daysLogged}</div></div>
           <div><div className="text-xs text-mute mb-1">Séances au total</div><div className="text-lg font-semibold">{annual.totalWorkouts}</div></div>
-          <div><div className="text-xs text-mute mb-1">Cardio / Strength</div><div className="text-lg font-semibold">{annual.cardioSessions} / {annual.strengthSessions}</div></div>
+          <div><div className="text-xs text-mute mb-1">Cardio / Muscu</div><div className="text-lg font-semibold">{annual.cardioSessions} / {annual.strengthSessions}</div></div>
           <div><div className="text-xs text-mute mb-1">Qualité de sommeil moy.</div><div className="text-lg font-semibold">{annual.avgSleepQuality ?? '—'}/10</div></div>
           <div><div className="text-xs text-mute mb-1">Énergie moy.</div><div className="text-lg font-semibold">{annual.avgEnergy ?? '—'}/10</div></div>
           <div><div className="text-xs text-mute mb-1">Stress moy.</div><div className="text-lg font-semibold">{annual.avgStress ?? '—'}/10</div></div>
           <div><div className="text-xs text-mute mb-1">Évolution du poids</div><div className="text-lg font-semibold">{annual.weightChangeKg != null ? `${annual.weightChangeKg > 0 ? '+' : ''}${annual.weightChangeKg}kg` : '—'}</div></div>
-          <div><div className="text-xs text-mute mb-1">Badges earned</div><div className="text-lg font-semibold">{annual.badgesEarned}</div></div>
+          <div><div className="text-xs text-mute mb-1">Badges obtenus</div><div className="text-lg font-semibold">{annual.badgesEarned}</div></div>
         </div>
       </Card>
 
-      <Card title="Badges Earned">
+      <Card title="Badges obtenus">
         {badges.some((b) => b.earned) ? (
           <div className="flex flex-wrap gap-2">
             {badges.filter((b) => b.earned).map((b) => (

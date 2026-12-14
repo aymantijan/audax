@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Trash2, FileDown, Camera, Pencil } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
 import { useHealthStore } from '../../store/healthStore';
@@ -12,11 +12,11 @@ import EntityFormModal from '../../components/common/EntityFormModal';
 import Term from '../../components/common/Term';
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
 const CALORIE_GOALS = [
-  { key: 'cut20', label: 'Aggressive cut', pct: -0.2 },
-  { key: 'cut10', label: 'Mild cut', pct: -0.1 },
-  { key: 'maintain', label: 'Maintain', pct: 0 },
-  { key: 'bulk10', label: 'Mild bulk', pct: 0.1 },
-  { key: 'bulk20', label: 'Aggressive bulk', pct: 0.2 },
+  { key: 'cut20', label: 'Déficit marqué', pct: -0.2 },
+  { key: 'cut10', label: 'Déficit léger', pct: -0.1 },
+  { key: 'maintain', label: 'Maintien', pct: 0 },
+  { key: 'bulk10', label: 'Surplus léger', pct: 0.1 },
+  { key: 'bulk20', label: 'Surplus marqué', pct: 0.2 },
 ];
 
 function readPhotoAsDataUrl(file) {
@@ -156,6 +156,15 @@ export default function BodyComposition() {
     carbsG: activePlan?.targetMacros?.carbsG ?? '',
     fatG: activePlan?.targetMacros?.fatG ?? '',
   });
+  useEffect(() => {
+    if (!activePlan) return;
+    setTargetForm({
+      kcal: activePlan.targetKcal ?? '',
+      proteinG: activePlan.targetMacros?.proteinG ?? '',
+      carbsG: activePlan.targetMacros?.carbsG ?? '',
+      fatG: activePlan.targetMacros?.fatG ?? '',
+    });
+  }, [activePlan?.id, activePlan?.targetKcal, activePlan?.targetMacros?.proteinG, activePlan?.targetMacros?.carbsG, activePlan?.targetMacros?.fatG]);
   const submitTarget = (e) => {
     e.preventDefault();
     setManualNutritionTarget(targetForm);
@@ -209,13 +218,20 @@ export default function BodyComposition() {
   const bmr = latest ? computeBMR({ weightKg: latest.weightKg, heightCm: latest.heightCm, age: latest.ageYears, sex: latest.sex }) : null;
   const tdee = bmr ? computeTDEE(bmr, activityLevel) : null;
 
-  const trend = useMemo(
-    () =>
-      [...bodyComp]
-        .sort((a, b) => (a.date > b.date ? 1 : -1))
-        .map((b) => ({ date: b.date.slice(5), weight: b.weightKg, bodyFat: b.bodyFatPct, waist: b.waistCm })),
-    [bodyComp]
-  );
+  const trend = useMemo(() => {
+    const weightMA = Object.fromEntries(smoothed.weight.map((e) => [e.date, e.weightKgMA]));
+    const bodyFatMA = Object.fromEntries(smoothed.bodyFat.map((e) => [e.date, e.bodyFatPctMA]));
+    return [...bodyComp]
+      .sort((a, b) => (a.date > b.date ? 1 : -1))
+      .map((b) => ({
+        date: b.date.slice(5),
+        weight: b.weightKg,
+        bodyFat: b.bodyFatPct,
+        waist: b.waistCm,
+        weightMA: weightMA[b.date] ?? null,
+        bodyFatMA: bodyFatMA[b.date] ?? null,
+      }));
+  }, [bodyComp, smoothed]);
 
   return (
     <div className="space-y-6">
@@ -447,11 +463,11 @@ export default function BodyComposition() {
               <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
               <Tooltip {...tooltipStyle} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line type="monotone" dataKey="weight" stroke="var(--accent-primary)" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Poids (brut)" />
-              <Line type="monotone" dataKey="bodyFat" stroke="#ff6b6b" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Body fat (raw)" />
-              <Line type="monotone" dataKey="waist" stroke="var(--success)" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Waist (raw)" />
-              <Line type="monotone" data={smoothed.weight.map((e) => ({ date: e.date.slice(5), weightMA: e.weightKgMA }))} dataKey="weightMA" stroke="var(--accent-primary)" strokeWidth={2.5} dot={false} name="Weight (7j MA)" />
-              <Line type="monotone" data={smoothed.bodyFat.map((e) => ({ date: e.date.slice(5), bodyFatMA: e.bodyFatPctMA }))} dataKey="bodyFatMA" stroke="#ff6b6b" strokeWidth={2.5} dot={false} name="Body fat (7j MA)" />
+              <Line type="monotone" dataKey="weight" stroke="var(--accent-primary)" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Poids (brut)" connectNulls />
+              <Line type="monotone" dataKey="bodyFat" stroke="#ff6b6b" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Masse grasse (brut)" connectNulls />
+              <Line type="monotone" dataKey="waist" stroke="var(--success)" strokeWidth={1.5} strokeOpacity={0.4} dot={false} name="Tour de taille (brut)" connectNulls />
+              <Line type="monotone" dataKey="weightMA" stroke="var(--accent-primary)" strokeWidth={2.5} dot={false} name="Poids (moy. 7j)" connectNulls />
+              <Line type="monotone" dataKey="bodyFatMA" stroke="#ff6b6b" strokeWidth={2.5} dot={false} name="Masse grasse (moy. 7j)" connectNulls />
             </LineChart>
           </ResponsiveContainer>
         ) : (

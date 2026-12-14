@@ -4,12 +4,13 @@ import { useHealthStore } from '../../store/healthStore';
 import { useAuthStore } from '../../store/authStore';
 import { useHabitStore } from '../../store/habitStore';
 import { todayKey } from '../../utils/formatters';
+import { calculateSleepScore } from '../../utils/sleep-quality';
 import { Card, Button, Field, Input, Select, DayPicker } from '../../components/common/ui';
 
 const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export default function QuickCheckin() {
-  const { logBodyComp, logCheckin, logWater, logMeal, mealTemplates, logMealTemplate, bodyComp, healthProfile, getChronoSummary } = useHealthStore();
+  const { logBodyComp, logCheckin, logWater, mealTemplates, logMealTemplate, bodyComp, nutritionLogs, healthProfile, getChronoSummary } = useHealthStore();
   const gender = useAuthStore((s) => s.user?.gender);
   const { energyLogs, saveEnergyLog, logNap } = useHabitStore();
   const [open, setOpen] = useState(false);
@@ -29,11 +30,9 @@ export default function QuickCheckin() {
   const [wakeTime, setWakeTime] = useState(todayEnergyLog?.sleepData?.wakeTime || '07:00');
   const [napTime, setNapTime] = useState('');
   const [napMin, setNapMin] = useState('');
-  const [energy, setEnergy] = useState(6);
-  const [stress, setStress] = useState(4);
-  const [waterMl, setWaterMl] = useState(250);
+  const [energy, setEnergy] = useState(todayEnergyLog?.energyStartLevel ?? 6);
+  const [stress, setStress] = useState(todayEnergyLog?.stressLevel ?? 4);
   const [mealTemplateId, setMealTemplateId] = useState('');
-  const [mealTime, setMealTime] = useState(nowHHMM());
 
   // Switching day shows what is already noted for it.
   useEffect(() => {
@@ -42,14 +41,35 @@ export default function QuickCheckin() {
     setSleepQuality(log?.sleepData?.sleepQualityScore || 7);
     setBedTime(log?.sleepData?.sleepStartTime || '23:00');
     setWakeTime(log?.sleepData?.wakeTime || '07:00');
-    if (!isToday) { setWeightTime('08:00'); setMealTime('12:30'); }
+    setEnergy(log?.energyStartLevel ?? 6);
+    setStress(log?.stressLevel ?? 4);
+    if (!isToday) { setWeightTime('08:00'); }
   }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const chrono = useMemo(() => getChronoSummary(today), [getChronoSummary, today, bodyComp, mealTemplateId]);
+  const updateSleepTimes = (nextBed, nextWake) => {
+    setBedTime(nextBed);
+    setWakeTime(nextWake);
+    const res = calculateSleepScore(nextBed, nextWake);
+    if (res) {
+      setSleepHours(Math.round(res.durationHours * 10) / 10);
+      setSleepQuality(res.score);
+    }
+  };
+
+  const chrono = useMemo(() => getChronoSummary(today), [getChronoSummary, today, bodyComp, waterToday, energyLogs, nutritionLogs]);
 
   const saveWeight = () => {
     if (!weightKg) return;
-    logBodyComp({ ...(bodyComp.find((b) => b.date === today) || latestBodyComp), weightKg, time: weightTime, date: today, sex: latestBodyComp?.sex || gender || 'male' });
+    const existing = bodyComp.find((b) => b.date === today);
+    const base = existing || (latestBodyComp ? {
+      heightCm: latestBodyComp.heightCm,
+      ageYears: latestBodyComp.ageYears,
+      sex: latestBodyComp.sex,
+      waistCm: latestBodyComp.waistCm,
+      neckCm: latestBodyComp.neckCm,
+      hipCm: latestBodyComp.hipCm,
+    } : {});
+    logBodyComp({ ...base, weightKg, time: weightTime, date: today, sex: base.sex || gender || 'male' });
   };
   const saveSleep = () => {
     saveEnergyLog({ date: today, sleepData: { sleepHours: Number(sleepHours), sleepQualityScore: Number(sleepQuality), sleepStartTime: bedTime, wakeTime }, energyStartLevel: todayEnergyLog?.energyStartLevel ?? energy, stressLevel: todayEnergyLog?.stressLevel ?? stress });
@@ -59,8 +79,16 @@ export default function QuickCheckin() {
     logNap(today, napTime, napMin);
     setNapTime(''); setNapMin('');
   };
-  const saveEnergyStress = () => logCheckin('morning', energy, stress, '', today);
-  const saveWater = () => logWater(waterMl, today);
+  const saveEnergyStress = () => {
+    logCheckin('morning', energy, stress, '', today);
+    // Keep habitStore.energyLogs in sync so Dashboard Readiness & alerts update immediately.
+    saveEnergyLog({
+      date: today,
+      sleepData: todayEnergyLog?.sleepData || null,
+      energyStartLevel: Number(energy),
+      stressLevel: Number(stress),
+    });
+  };
   const saveMeal = () => {
     if (!mealTemplateId) return;
     logMealTemplate(mealTemplateId, today);
@@ -88,8 +116,8 @@ export default function QuickCheckin() {
               <div className="grid grid-cols-2 gap-2 mb-2">
                 <Field label="Heures"><Input type="number" step="0.5" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} /></Field>
                 <Field label="Qualité /10"><Input type="number" min="1" max="10" value={sleepQuality} onChange={(e) => setSleepQuality(e.target.value)} /></Field>
-                <Field label="Coucher"><Input type="time" value={bedTime} onChange={(e) => setBedTime(e.target.value)} /></Field>
-                <Field label="Lever"><Input type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} /></Field>
+                <Field label="Coucher"><Input type="time" value={bedTime} onChange={(e) => updateSleepTimes(e.target.value, wakeTime)} /></Field>
+                <Field label="Lever"><Input type="time" value={wakeTime} onChange={(e) => updateSleepTimes(bedTime, e.target.value)} /></Field>
               </div>
               <Button className="!px-3 !py-1.5 text-xs w-full" onClick={saveSleep}>Enregistrer sommeil</Button>
               <div className="grid grid-cols-2 gap-2 mt-2">

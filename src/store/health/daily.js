@@ -58,7 +58,14 @@ export const dailySlice = (set, get) => ({
         toast(est ? `Logged ${name}${dateNote} (~${est.kcal} kcal)` : `Logged ${name}${dateNote} (unrecognized food — 0 macros, add manually)`, est ? 'success' : 'info');
         return entry;
       },
-      deleteMeal: (id) => set({ nutritionLogs: get().nutritionLogs.filter((n) => n.id !== id) }),
+      deleteMeal: (id) => {
+        const target = get().nutritionLogs.find((n) => n.id === id);
+        const remaining = get().nutritionLogs.filter((n) => n.id !== id);
+        if (!target) return set({ nutritionLogs: remaining });
+        const dayTotal = remaining.filter((n) => n.date === target.date).reduce((a, n) => a + (Number(n.protein) || 0), 0);
+        const met = dayTotal >= get().proteinTargetG;
+        set({ nutritionLogs: remaining.map((n) => (n.date === target.date ? { ...n, proteinTargetMet: met } : n)) });
+      },
       setProteinTarget: (g) => set({ proteinTargetG: Number(g) || 140 }),
       saveMealTemplate: (name, items) => set({ mealTemplates: [...get().mealTemplates, { id: uid(), name, items }] }),
       deleteMealTemplate: (id) => set({ mealTemplates: get().mealTemplates.filter((t) => t.id !== id) }),
@@ -67,24 +74,31 @@ export const dailySlice = (set, get) => ({
       // so old saved templates keep working unchanged.
       // Corrects a meal: day, time, quantity (macros follow the quantity).
       editMeal: (id, patch) => {
-        set({
-          nutritionLogs: get().nutritionLogs.map((n) => {
-            if (n.id !== id) return n;
-            const next = { ...n, ...patch, updatedAt: Date.now() };
-            const amount = Number(patch.amount);
-            if (patch.amount != null && amount > 0 && Number(n.amount) > 0 && amount !== Number(n.amount)) {
-              const k = amount / Number(n.amount);
-              next.amount = amount;
-              for (const f of ['protein', 'carbs', 'fat', 'kcal']) next[f] = Math.round((Number(n[f]) || 0) * k * 10) / 10;
-              if (n.fiber != null) next.fiber = Math.round((Number(n.fiber) || 0) * k * 10) / 10;
-              if (n.grams) next.grams = Math.round(n.grams * k);
-              if (n.micros) {
-                next.micros = Object.fromEntries(Object.entries(n.micros).map(([key, mv]) => [key, { ...mv, value: Math.round((Number(mv.value) || 0) * k * 100) / 100 }]));
-              }
-            } else if ('amount' in patch) next.amount = n.amount;
-            return next;
-          }),
+        const before = get().nutritionLogs.find((n) => n.id === id);
+        const updated = get().nutritionLogs.map((n) => {
+          if (n.id !== id) return n;
+          const next = { ...n, ...patch, updatedAt: Date.now() };
+          const amount = Number(patch.amount);
+          if (patch.amount != null && amount > 0 && Number(n.amount) > 0 && amount !== Number(n.amount)) {
+            const k = amount / Number(n.amount);
+            next.amount = amount;
+            for (const f of ['protein', 'carbs', 'fat', 'kcal']) next[f] = Math.round((Number(n[f]) || 0) * k * 10) / 10;
+            if (n.fiber != null) next.fiber = Math.round((Number(n.fiber) || 0) * k * 10) / 10;
+            if (n.grams) next.grams = Math.round(n.grams * k);
+            if (n.micros) {
+              next.micros = Object.fromEntries(Object.entries(n.micros).map(([key, mv]) => [key, { ...mv, value: Math.round((Number(mv.value) || 0) * k * 100) / 100 }]));
+            }
+          } else if ('amount' in patch) next.amount = n.amount;
+          return next;
         });
+        const affectedDates = new Set([before?.date, patch.date].filter(Boolean));
+        const targetG = get().proteinTargetG;
+        const reconciled = updated.map((n) => {
+          if (!affectedDates.has(n.date)) return n;
+          const dayTotal = updated.filter((x) => x.date === n.date).reduce((a, x) => a + (Number(x.protein) || 0), 0);
+          return { ...n, proteinTargetMet: dayTotal >= targetG };
+        });
+        set({ nutritionLogs: reconciled });
         toast('Repas modifié', 'success');
       },
       logMealTemplate: (templateId, date) => {
@@ -181,8 +195,23 @@ export const dailySlice = (set, get) => ({
         // Only positive intake amounts become a timestamped event — a
         // negative adjustment (the Reset button) corrects the total, it
         // isn't a real hydration event to include in gap analysis.
-        if (Number(ml) > 0) {
-          set({ waterLogs: [...get().waterLogs, { id: uid(), date: target, time: nowHHMM(), amountMl: Number(ml) }] });
+        const delta = Number(ml);
+        if (delta > 0) {
+          set({ waterLogs: [...get().waterLogs, { id: uid(), date: target, time: nowHHMM(), amountMl: delta }] });
+        } else if (delta < 0) {
+          if (newTotal === 0) {
+            set({ waterLogs: get().waterLogs.filter((w) => w.date !== target) });
+          } else {
+            let toRemove = -delta;
+            const next = [...get().waterLogs];
+            for (let i = next.length - 1; i >= 0 && toRemove > 0; i--) {
+              if (next[i].date !== target) continue;
+              const amt = Number(next[i].amountMl) || 0;
+              if (amt <= toRemove) { toRemove -= amt; next.splice(i, 1); }
+              else { next[i] = { ...next[i], amountMl: amt - toRemove }; toRemove = 0; }
+            }
+            set({ waterLogs: next });
+          }
         }
       },
       // date param lets the Recovery tab's day-stepper read a past day's total; defaults to today for existing callers.

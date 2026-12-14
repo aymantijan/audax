@@ -24,6 +24,7 @@ const toMinutes = (hhmm) => {
   return h * 60 + (m || 0);
 };
 const r1 = (n) => Math.round(n * 10) / 10;
+const localDateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // Gaps between meals on `date` (chronologically ordered by `time`), plus the
 // overnight fast (yesterday's last meal → today's first meal) and the
@@ -31,7 +32,9 @@ const r1 = (n) => Math.round(n * 10) / 10;
 export function computeFastingWindows(nutritionLogs, date) {
   const timed = (n) => n.time && toMinutes(n.time) != null;
   const today = nutritionLogs.filter((n) => n.date === date && timed(n)).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
-  const yesterday = new Date(new Date(date + 'T00:00:00').getTime() - 86400000).toISOString().slice(0, 10);
+  const yDate = new Date(date + 'T12:00:00');
+  yDate.setDate(yDate.getDate() - 1);
+  const yesterday = localDateKey(yDate);
   const yLogs = nutritionLogs.filter((n) => n.date === yesterday && timed(n)).sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
 
   const gaps = [];
@@ -72,7 +75,9 @@ export function computeHydrationGaps(waterLogs, date, nowMinutes = null) {
 // Variance (in minutes, as a std-dev-like spread) of meal times across the
 // trailing `days` — a real chrono-nutrition regularity marker, not a gimmick.
 export function computeMealTimingConsistency(nutritionLogs, days = 14) {
-  const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - days);
+  const cutoff = localDateKey(cutoffDate);
   const timed = nutritionLogs.filter((n) => n.date >= cutoff && n.time);
   if (timed.length < 5) return null;
   // Use first-meal-of-day time as the "breakfast anchor" for consistency.
@@ -92,14 +97,20 @@ export function computeMealTimingConsistency(nutritionLogs, days = 14) {
 // Variance of bedtime/wake time across the trailing `days` — the Sleep
 // Regularity Index concept in simplified form.
 export function computeSleepConsistency(energyLogs, days = 14) {
-  const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - days);
+  const cutoff = localDateKey(cutoffDate);
   const timed = energyLogs.filter((l) => l.date >= cutoff && l.sleepData?.sleepStartTime && l.sleepData?.wakeTime);
   if (timed.length < 4) return null;
   const stdDev = (mins) => {
     const mean = mins.reduce((a, b) => a + b, 0) / mins.length;
     return Math.sqrt(mins.reduce((a, v) => a + (v - mean) ** 2, 0) / mins.length);
   };
-  const bedMins = timed.map((l) => toMinutes(l.sleepData.sleepStartTime)).filter((v) => v != null);
+  // Shift post-midnight bedtimes (<12:00) by +24h so 23:30 and 00:15 are 45 min apart, not 23h15.
+  const bedMins = timed
+    .map((l) => toMinutes(l.sleepData.sleepStartTime))
+    .filter((v) => v != null)
+    .map((m) => (m < 12 * 60 ? m + 24 * 60 : m));
   const wakeMins = timed.map((l) => toMinutes(l.sleepData.wakeTime)).filter((v) => v != null);
   return {
     bedtimeStdDevMinutes: bedMins.length >= 4 ? Math.round(stdDev(bedMins)) : null,

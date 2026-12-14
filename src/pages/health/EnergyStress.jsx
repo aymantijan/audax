@@ -29,12 +29,12 @@ export default function EnergyStress() {
   const trend = useMemo(() => {
     const byDate = {};
     for (const c of checkins) {
-      byDate[c.date] ||= { date: c.date.slice(5) };
+      byDate[c.date] ||= { fullDate: c.date, date: c.date.slice(5) };
       byDate[c.date][`${c.slot}Energy`] = c.energy;
       byDate[c.date][`${c.slot}Stress`] = c.stress;
     }
     return Object.values(byDate)
-      .sort((a, b) => (a.date < b.date ? -1 : 1))
+      .sort((a, b) => (a.fullDate < b.fullDate ? -1 : 1))
       .slice(-7);
   }, [checkins]);
 
@@ -50,16 +50,16 @@ export default function EnergyStress() {
           <Field label="Moment de la journée">
             <Select value={slot} onChange={(e) => setSlot(e.target.value)} options={SLOTS} />
           </Field>
-          <Field label={`Energy: ${energy}/10`}>
+          <Field label={`Énergie : ${energy}/10`}>
             <input type="range" min="1" max="10" value={energy} onChange={(e) => setEnergy(Number(e.target.value))} className="w-full" />
           </Field>
-          <Field label={`Stress: ${stress}/10`}>
+          <Field label={`Stress : ${stress}/10`}>
             <input type="range" min="1" max="10" value={stress} onChange={(e) => setStress(Number(e.target.value))} className="w-full" />
           </Field>
           <Field label="Note (facultatif)">
             <Input value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Field label="Date" hint="Backdate a missed check-in">
+          <Field label="Date" hint="Antidater un check-in oublié">
             <Input type="date" value={checkinDate} max={todayKey()} onChange={(e) => e.target.value && setCheckinDate(e.target.value)} />
           </Field>
         </div>

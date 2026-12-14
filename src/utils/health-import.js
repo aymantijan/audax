@@ -151,7 +151,7 @@ export function mergeHealthImport(current, imp, { newId = () => Math.random().to
   const sleepLogs = imp.sleep.filter((s) => !sleepDays.has(s.date) && s.sleepStartTime && s.wakeTime);
   const workouts = imp.workouts.filter((w) => !importIds.has(w.importId)).map((w) => ({
     id: newId(), date: w.date, type: w.type, category: w.type, sessionType: null, sessionId: null, exercise: w.exercise,
-    durationMin: w.durationMin, sets: [], avgRpe: null, quality: null, cardio: w.distanceKm ? { distanceKm: w.distanceKm } : null,
+    durationMin: w.durationMin, sets: [], avgRpe: null, quality: null, cardio: w.distanceKm ? { distance: w.distanceKm, distanceKm: w.distanceKm } : null,
     notes: '', importId: w.importId, source: imp.source, createdAt: Date.now(),
   }));
   const byDay = new Map((current.activityDays || []).map((d) => [d.date, d]));

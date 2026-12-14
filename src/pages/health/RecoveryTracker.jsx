@@ -8,9 +8,9 @@ import { Card, Button, Badge, Field, Input, ProgressBar } from '../../components
 import Term from '../../components/common/Term';
 const ACTIVITIES = [
   { key: 'sleep8', label: 'Sommeil 8 h+' },
-  { key: 'meditation', label: 'Meditation' },
-  { key: 'stretching', label: 'Stretching' },
-  { key: 'cold', label: 'Cold exposure' },
+  { key: 'meditation', label: 'Méditation' },
+  { key: 'stretching', label: 'Étirements' },
+  { key: 'cold', label: 'Exposition au froid' },
   { key: 'massage', label: 'Massage' },
 ];
 
@@ -64,11 +64,11 @@ export default function RecoveryTracker({ pendingPrompt }) {
         </div>
         <div className="grid grid-cols-5 gap-2 text-center">
           {[
-            ['Sleep', readiness.breakdown.sleep, 30],
-            ['Energy', readiness.breakdown.energy, 25],
+            ['Sommeil', readiness.breakdown.sleep, 30],
+            ['Énergie', readiness.breakdown.energy, 25],
             ['Stress', readiness.breakdown.stress, 20],
-            ['Recovery', readiness.breakdown.recovery, 15],
-            ['Streak', readiness.breakdown.consistency, 10],
+            ['Récup', readiness.breakdown.recovery, 15],
+            ['Régularité', readiness.breakdown.consistency, 10],
           ].map(([label, v, max]) => (
             <div key={label}>
               <div className="text-xs text-mute mb-1">{label}</div>
@@ -91,7 +91,7 @@ export default function RecoveryTracker({ pendingPrompt }) {
       <Card title="Hydratation" action={<Droplet size={16} className="text-mute" />}>
         <div className="mb-3">
           <div className="flex justify-between text-xs mb-1">
-            <span>{isPastDate ? fmtDate(logDate) : 'Today'}</span>
+            <span>{isPastDate ? fmtDate(logDate) : 'Aujourd’hui'}</span>
             <span className="text-mute">{dateWater}ml / {waterTargetMl}ml</span>
           </div>
           <ProgressBar value={dateWater} max={waterTargetMl} color={dateWater >= waterTargetMl ? 'var(--success)' : 'var(--accent-primary)'} />
@@ -108,7 +108,7 @@ export default function RecoveryTracker({ pendingPrompt }) {
       </Card>
 
       <Card
-        title={isPastDate ? `Recovery Activities — ${fmtDate(logDate)}` : "Today's Recovery Activities"}
+        title={isPastDate ? `Activités de récupération — ${fmtDate(logDate)}` : 'Activités de récupération du jour'}
         action={
           <input
             type="date"
@@ -121,7 +121,7 @@ export default function RecoveryTracker({ pendingPrompt }) {
       >
         {isPastDate && (
           <div className="flex items-center gap-2 text-xs text-warn bg-warn/10 border border-warn/30 rounded-lg px-3 py-1.5 mb-3">
-            <History size={12} /> Logging retroactively for {fmtDate(logDate)}.
+            <History size={12} /> Saisie rétroactive pour le {fmtDate(logDate)}.
           </div>
         )}
         <div className="flex flex-wrap gap-2 mb-2">
@@ -147,7 +147,7 @@ export default function RecoveryTracker({ pendingPrompt }) {
           <Input value={newActivity} onChange={(e) => setNewActivity(e.target.value)} placeholder="Ajouter une activité (ex. sauna, yoga)…" className="flex-1 !py-1.5 text-xs" />
           <Button type="submit" variant="ghost" className="!px-2 !py-1"><Plus size={13} /></Button>
         </form>
-        <Button onClick={save}>{dateLog ? 'Update' : 'Enregistrer'} recovery log</Button>
+        <Button onClick={save}>{dateLog ? 'Mettre à jour' : 'Enregistrer'} la récupération</Button>
       </Card>
 
       <Card title="14 derniers jours">

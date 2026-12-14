@@ -52,7 +52,7 @@ export const BADGE_DEFS = [
   { id: 'body-comp-tracker', name: 'Suivi corporel', tier: 'bronze', check: (s) => s.bodyComp.length >= 10 },
   { id: 'cardio-king', name: 'Roi du cardio', tier: 'silver', check: (s) => s.workouts.filter((w) => w.type === 'cardio').length >= 20 },
   { id: 'iron', name: 'Fonte', tier: 'silver', check: (s) => s.workouts.filter((w) => w.type === 'strength').length >= 20 },
-  { id: 'deadlift-king', name: 'Roi du soulevé de terre', tier: 'gold', check: (s) => s.workouts.some((w) => w.exercise && /deadlift/i.test(w.exercise) && Number(w.weight) >= 140) },
+  { id: 'deadlift-king', name: 'Roi du soulevé de terre', tier: 'gold', check: (s) => s.workouts.some((w) => w.exercise && /deadlift|soulev[ée]\s+de\s+terre/i.test(w.exercise) && (Number(w.weight) >= 140 || (w.sets || []).some((st) => Number(st.weight) >= 140))) },
   { id: 'sleep-champion', name: 'Champion du sommeil', tier: 'silver', check: (s) => {
       const logs = useHabitStore.getState().energyLogs;
       return logs.filter((l) => (l.sleepData?.sleepQualityScore ?? 0) >= 8).length >= 14;

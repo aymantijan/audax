@@ -2,8 +2,9 @@
 // section text moved verbatim, composed back in ../healthStore.js.
 import { todayKey } from '../../utils/formatters';
 import { foodQualityScore } from '../../utils/nutrition-db';
-import { computeReadiness, computeWeightPrediction, checkOvertrainingTriggers, generateCoachRecommendation, pearsonCorrelation, estimate1RM, bodyFatYMCA, bodyFatDeurenberg, estimateFFMI, estimateLeanMassKg, smoothedTrend } from '../../utils/health-science';
+import { computeReadiness, computeWeightPrediction, checkOvertrainingTriggers, generateCoachRecommendation, pearsonCorrelation, estimate1RM, bodyFatYMCA, bodyFatDeurenberg, estimateFFMI, estimateLeanMassKg, smoothedTrend, computeBMR, computeTDEE } from '../../utils/health-science';
 import { useHabitStore } from '../habitStore';
+import { useAuthStore } from '../authStore';
 import { useAccountingStore } from '../accountingStore';
 import { predictStrengthTrajectory, detectPlateau, checkAggressiveDeficit, checkTrendingOvertrainingRisk, explainPlateau } from '../../utils/health-predictions';
 import { computeFastingWindows, computeHydrationGaps, computeMealTimingConsistency, computeSleepConsistency, computeNapImpact, deriveChronoAlerts } from '../../utils/health-chrono';
@@ -149,11 +150,18 @@ export const analyticsSlice = (set, get) => ({
         const avgStress = energyLogs.length ? energyLogs.reduce((a, l) => a + (l.stressLevel ?? 5), 0) / energyLogs.length : 5;
         const avgTrainingSessionsPerWeek = (recentWorkouts.length / days) * 7;
 
-        // Estimate daily deficit from logged nutrition kcal vs. a Mifflin-St Jeor-ish
-        // maintenance placeholder (2200 kcal) when no explicit maintenance is set —
-        // this is intentionally approximate; the real signal is the trend, not the number.
+        // Estimate daily deficit from logged nutrition kcal vs. the user's real
+        // Mifflin-St Jeor TDEE when profile + weight are available, falling back
+        // to 2200 kcal only when the profile is incomplete.
         const avgKcalLogged = nutritionDays.size ? recentNutrition.reduce((a, n) => a + n.kcal, 0) / nutritionDays.size : 0;
-        const assumedMaintenance = 2200;
+        const latestComp = [...get().bodyComp].filter((b) => b.weightKg).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        const globalUser = useAuthStore.getState().user;
+        const age = latestComp?.ageYears || (globalUser?.dobYear ? new Date().getFullYear() - globalUser.dobYear : null);
+        const heightCm = latestComp?.heightCm || globalUser?.heightCm || null;
+        const sex = latestComp?.sex || globalUser?.gender || null;
+        const bmr = latestComp?.weightKg && heightCm && age ? computeBMR({ weightKg: latestComp.weightKg, heightCm, age, sex }) : null;
+        const computedTdee = bmr ? computeTDEE(bmr, get().healthProfile?.activityLevel || 'moderate') : null;
+        const assumedMaintenance = computedTdee || 2200;
         const avgDailyDeficit = avgKcalLogged > 0 ? assumedMaintenance - avgKcalLogged : 0;
 
         return computeWeightPrediction({
@@ -217,15 +225,26 @@ export const analyticsSlice = (set, get) => ({
         const alerts = [];
         const bodyComp = get().bodyComp;
         const latest = [...bodyComp].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        const energyLogs = useHabitStore.getState().energyLogs;
+        const cutoffKey = todayKey(new Date(Date.now() - 14 * dayMs));
+
+        // Real 14-day sleep & protein context so explainPlateau diagnoses the actual bottleneck.
+        const recentSleep = energyLogs.filter((l) => l.date >= cutoffKey && l.sleepData?.sleepQualityScore != null);
+        const avgSleepQuality = recentSleep.length ? recentSleep.reduce((a, l) => a + l.sleepData.sleepQualityScore, 0) / recentSleep.length : null;
+        const recentNutr = get().nutritionLogs.filter((n) => n.date >= cutoffKey);
+        const nutrDays = [...new Set(recentNutr.map((n) => n.date))];
+        const proteinTarget = get().proteinTargetG || 140;
+        const avgProteinAdequacy = nutrDays.length >= 3
+          ? nutrDays.reduce((a, d) => a + Math.min(1.3, recentNutr.filter((n) => n.date === d).reduce((s, n) => s + (Number(n.protein) || 0), 0) / proteinTarget), 0) / nutrDays.length
+          : null;
 
         const weightSeries = bodyComp.filter((b) => b.weightKg).map((b) => ({ date: b.date, value: b.weightKg }));
         const weightPlateau = detectPlateau(weightSeries);
-        const adherence = null; // Old program system removed — adherence now lives in programStore discipline
         if (weightPlateau.plateaued) {
           alerts.push({
             id: 'weight-plateau', level: 'info',
             message: `Ton poids est stable depuis ~2 semaines (variation < ${weightPlateau.weeklyPctChange}%/semaine).`,
-            explanation: explainPlateau({ plateauDetected: true, adherencePct: adherence?.percent }),
+            explanation: explainPlateau({ plateauDetected: true, avgSleepQuality, avgProteinAdequacy }),
           });
         }
         if (latest?.weightKg) {
@@ -240,13 +259,27 @@ export const analyticsSlice = (set, get) => ({
             alerts.push({
               id: `strength-plateau-${pred.exercise}`, level: 'info',
               message: `${pred.exercise} : stagnation depuis ~2 semaines (1RM estimé).`,
-              explanation: explainPlateau({ plateauDetected: true, adherencePct: adherence?.percent }),
+              explanation: explainPlateau({ plateauDetected: true, avgSleepQuality, avgProteinAdequacy }),
             });
           }
         }
 
-        // Trending overtraining risk over readiness history + volume history.
-        const readinessHistory = []; // no persisted daily readiness history — approximate via workouts volume trend only
+        // Trending overtraining risk over reconstructed daily readiness + weekly volume history.
+        const recoveryByDate = Object.fromEntries(get().recoveryLogs.map((r) => [r.date, r.activities?.length ?? 0]));
+        const readinessHistory = [...energyLogs]
+          .filter((l) => l.date >= cutoffKey)
+          .sort((a, b) => (a.date < b.date ? -1 : 1))
+          .map((l) => ({
+            date: l.date,
+            score: computeReadiness({
+              sleepQuality: l.sleepData?.sleepQualityScore ?? 5,
+              energy: l.energyStartLevel ?? 5,
+              stress: l.stressLevel ?? 5,
+              recoveryCount: recoveryByDate[l.date] ?? 0,
+              recoveryMax: 5,
+              streak: 0,
+            }).score,
+          }));
         const volumeHistory = get().getWorkoutVolumeSeries();
         alerts.push(...checkTrendingOvertrainingRisk(readinessHistory, volumeHistory));
 

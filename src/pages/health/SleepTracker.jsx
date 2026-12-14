@@ -10,10 +10,11 @@ import { tooltipStyle } from '../../components/common/chart-theme';
 
 
 const TIER_COPY = {
-  high: { label: 'Grosse journée d\'entraînement', color: 'var(--warning)', note: "Ta charge d'aujourd'hui (Gym + Cardio) est nettement au-dessus de ta moyenne récente — la littérature sur les athlètes situe le besoin réel de récupération plutôt entre 9 et 10h ces jours-là, contre 7-9h en général." },
-  normal: { label: 'Journée d\'entraînement normale', color: 'var(--accent-primary)', note: "Charge dans ta moyenne habituelle — la plage générale adulte (7-9h, revue NSF de 133 méta-analyses) s'applique." },
+  high: { label: 'Grosse journée d\'entraînement', color: 'var(--warning)', note: "Ta charge d'aujourd'hui (Muscu + Cardio + Sport) est nettement au-dessus de ta moyenne récente — la littérature sur les athlètes situe le besoin réel de récupération plutôt entre 9 et 10h ces jours-là, contre 7-9h en général." },
+  normal: { label: 'Journée d\'entraînement normale', color: 'var(--accent-primary)', note: "Charge dans ta moyenne habituelle — vise 7,5 à 9h cette nuit pour bien récupérer." },
   light: { label: 'Journée légère', color: 'var(--text-secondary)', note: "Charge en dessous de ta moyenne récente — vise plutôt le bas de la fourchette ci-dessus." },
-  rest: { label: 'Jour de repos', color: 'var(--text-secondary)', note: "Rien loggé en Gym/Cardio aujourd'hui." },
+  recovery: { label: 'Récupération post-entraînement', color: 'var(--accent-primary)', note: "Pas de séance aujourd'hui, mais tu t'es entraîné sur les 1 à 3 derniers jours — la récupération musculaire et nerveuse s'étale sur 24 à 72h, d'où une cible de sommeil relevée ce soir." },
+  rest: { label: 'Jour de repos', color: 'var(--text-secondary)', note: "Aucune séance enregistrée sur les 3 derniers jours." },
 };
 
 // Sleep is entered once per day on the Habits page's morning check-in (bedtime +
@@ -72,13 +73,21 @@ export default function SleepTracker() {
           )}
         </div>
         <p className="text-xs text-mute mt-3">{tierInfo.note}</p>
+        {target.sleepDebtApplied && (
+          <p className="text-xs text-warning mt-1">
+            Dette de sommeil récente détectée (moyenne &lt; 7h sur tes dernières nuits) : +30 min ajoutées à la cible ce soir.
+          </p>
+        )}
         {target.floorApplied && (
           <p className="text-xs text-mute mt-1">
             Plancher relevé car <span className="font-medium">{target.floorReasons?.join(' + ')}</span> — même une journée "normale" justifie plus de sommeil que la moyenne générale, pas seulement les pics au-dessus de ta propre moyenne.
           </p>
         )}
         {target.avgLoad > 0 && (
-          <p className="text-xs text-mute mt-1">Charge estimée aujourd'hui vs moyenne des 14 derniers jours : {target.todayLoad} vs {target.avgLoad}.</p>
+          <p className="text-xs text-mute mt-1">
+            Charge estimée aujourd'hui vs moyenne des 14 derniers jours : {target.todayLoad} vs {target.avgLoad}
+            {target.todayLoad === 0 && target.recentTrainingDays > 0 ? ` · ${target.recentTrainingDays} jour${target.recentTrainingDays > 1 ? 's' : ''} d'entraînement sur les 3 derniers jours (charge résiduelle ${target.residualLoad}).` : '.'}
+          </p>
         )}
         {lifeStageSleepNote && <p className="text-xs text-mute mt-2 border-t border-line pt-2">{lifeStageSleepNote}</p>}
       </Card>
@@ -87,14 +96,14 @@ export default function SleepTracker() {
         <Card title="Ta fenêtre de sommeil optimale">
           <div className="flex items-center gap-6">
             <div>
-              <div className="text-xs text-mute mb-1">Bedtime</div>
+              <div className="text-xs text-mute mb-1">Coucher</div>
               <div className="text-xl font-bold">{window_.bedtime}</div>
             </div>
             <div>
               <div className="text-xs text-mute mb-1">Heure de réveil</div>
               <div className="text-xl font-bold">{window_.wakeTime}</div>
             </div>
-            <div className="text-xs text-mute">Based on {window_.sampleSize} of your best nights (avg {window_.avgQuality}/10)</div>
+            <div className="text-xs text-mute">Basé sur {window_.sampleSize} de tes meilleures nuits (moy. {window_.avgQuality}/10)</div>
           </div>
         </Card>
       )}

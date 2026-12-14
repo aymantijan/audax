@@ -40,7 +40,7 @@ export function calculateSleepScore(bedtime, wakeTime) {
   let timingScore = 0;
   // Bedtime (21:00-23:00 optimal, wider "acceptable" bands)
   if (bedHour >= 21 && bedHour <= 22) timingScore += 2.5; // 21:00–22:59 core window
-  else if (bedHour === 23 && bedMin <= 30) timingScore += 2; // 23:00–23:30 still fine
+  else if (bedHour === 23 && bedMin % 60 <= 30) timingScore += 2; // 23:00–23:30 still fine
   else if (bedHour === 23) timingScore += 1.5; // 23:31–23:59
   else if (bedHour === 20) timingScore += 1.5; // a bit early
   else if (bedHour === 0) timingScore += 1; // 00:00–00:59 late

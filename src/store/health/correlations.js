@@ -137,7 +137,8 @@ export const correlationsSlice = (set, get) => ({
         const now = new Date(todayKey() + 'T00:00:00').getTime();
         const buckets = Array.from({ length: weeks }, (_, i) => {
           const weekStart = now - (weeks - 1 - i) * 7 * dayMs;
-          return { weekStart, label: new Date(weekStart).toISOString().slice(5, 10), volume: 0, sessions: 0 };
+          const dateStr = todayKey(new Date(weekStart));
+          return { weekStart, date: dateStr, label: dateStr.slice(5, 10), volume: 0, sessions: 0 };
         });
         for (const w of get().workouts.filter((w) => w.type === 'strength')) {
           const t = new Date(w.date + 'T00:00:00').getTime();
@@ -146,7 +147,7 @@ export const correlationsSlice = (set, get) => ({
           bucket.volume += (w.sets || []).reduce((a, s) => a + (Number(s.reps) || 0) * (Number(s.weight) || 0), 0);
           bucket.sessions += 1;
         }
-        return buckets.map(({ label, volume, sessions }) => ({ label, volume, sessions }));
+        return buckets.map(({ weekStart, date, label, volume, sessions }) => ({ weekStart, date, label, volume, sessions }));
       },
 
       // Best estimated 1RM (Epley) per exercise, checked across every logged
@@ -239,11 +240,13 @@ export const correlationsSlice = (set, get) => ({
       // a soft heuristic bump, not a hard clinical number) — taking the max
       // of each so either alone is enough to raise the target.
       getSleepTarget: () => {
+        const energyLogs = useHabitStore.getState().energyLogs;
         const window_ = get().getSleepWindow();
-        // (The old curated-program sleepFloor source was removed with that
-        // system — calling it crashed the whole Sleep page.)
         const cycleCoaching = get().getCyclePhaseCoaching();
         const floorParts = [];
+        if (Number(get().healthProfile?.daysPerWeek) >= 5) {
+          floorParts.push({ min: 8, max: 9, reason: 'rythme d’entraînement élevé (5+ j/sem.)' });
+        }
         // Luteal-phase floor assumes a real progesterone rise, which hormonal
         // contraception generally suppresses — the bleed-window (menstrual)
         // floor stays regardless, since that discomfort is independent of
@@ -255,7 +258,7 @@ export const correlationsSlice = (set, get) => ({
         const combinedFloor = floorParts.length
           ? { min: Math.max(...floorParts.map((f) => f.min)), max: Math.max(...floorParts.map((f) => f.max)) }
           : null;
-        const target = getSleepLoadTarget(get().workouts, todayKey(), window_?.wakeTime || null, combinedFloor);
+        const target = getSleepLoadTarget(get().workouts, todayKey(), window_?.wakeTime || null, combinedFloor, { recentEnergyLogs: energyLogs });
         return { ...target, floorReasons: floorParts.map((f) => f.reason) };
       },
 
@@ -338,14 +341,14 @@ export const correlationsSlice = (set, get) => ({
         enabled: false, lastMorningReminderDate: null, lastWorkoutReminderDate: null,
         lastWaterReminderAt: null, lastMealReminderKey: null, lastBedtimeReminderDate: null,
       },
-          trainingPrograms: [], nutritionPlans: [], waterLogs: [], performanceLogs: [],
-          activeCuratedProgramId: null, programVariants: [], programOverrides: {}, programSchedule: null, curatedSessionProgress: {},
+          nutritionPlans: [], waterLogs: [], performanceLogs: [],
           healthProfile: {
             version: 1,
             experienceLevel: null, trainingGoal: null, daysPerWeek: null, sessionLengthMin: null,
             equipmentAccess: [], injuries: [],
             activityLevel: null, dietGoal: null, budgetTier: null, dietaryRestrictions: [], mealsPerDay: null,
-            cycleTrackingEnabled: null, maleTrackingEnabled: null,
+            cycleTrackingEnabled: null, maleTrackingEnabled: null, hormonalContraception: false,
+            lifeStage: 'none', pregnancyStartDate: null, postpartumStartDate: null, breastfeeding: null,
             reminderPrefs: { weighInTime: null, mealWindows: [], waterReminderGapMin: 180, bedtimeTarget: null },
             completedAt: null, lastRecomputedAt: null,
           },

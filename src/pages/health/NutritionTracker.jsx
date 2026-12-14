@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Trash2, Plus, ScanBarcode, Repeat, RefreshCw, Salad, AlertTriangle, Pencil, Zap, Copy } from 'lucide-react';
 import { useHealthStore } from '../../store/healthStore';
 import { frequentFoods } from '../../utils/quick-entries';
 import { useAuthStore } from '../../store/authStore';
-import { FOOD_DB, getFoodVariants, getServingOptions, estimateMacros } from '../../utils/nutrition-db';
+import { FOOD_DB, getFoodVariants, getServingOptions, estimateMacros, foodQualityScore } from '../../utils/nutrition-db';
 import { getFoodMicros } from '../../utils/food-micronutrients';
 import FoodNutritionPreview from '../../components/health/FoodNutritionPreview';
 import { todayKey } from '../../utils/formatters';
@@ -77,12 +78,17 @@ export default function NutritionTracker({ pendingPrompt }) {
   const [swapFor, setSwapFor] = useState(null); // { mealSlot, itemIndex } | null
   const [microsFor, setMicrosFor] = useState(null); // { mealSlot, itemIndex } | null — which item's micro breakdown is expanded
 
-  const { entries, totals, quality } = getTodayNutrition();
+  const { entries } = getTodayNutrition();
   const editMeal = useHealthStore((st) => st.editMeal);
   const [editingMeal, setEditingMeal] = useState(null);
-  // The list follows the day chosen in the form: a forgotten day can be checked and corrected.
+  // The list, macros and micros all follow the day chosen in the form so a forgotten day can be checked and corrected.
   const isLogToday = logDate === todayKey();
-  const dayEntries = isLogToday ? entries : nutritionLogs.filter((n) => n.date === logDate);
+  const dayEntries = useMemo(() => (isLogToday ? entries : nutritionLogs.filter((n) => n.date === logDate)), [isLogToday, entries, nutritionLogs, logDate]);
+  const totals = useMemo(
+    () => dayEntries.reduce((a, n) => ({ protein: a.protein + (Number(n.protein) || 0), carbs: a.carbs + (Number(n.carbs) || 0), fat: a.fat + (Number(n.fat) || 0), kcal: a.kcal + (Number(n.kcal) || 0) }), { protein: 0, carbs: 0, fat: 0, kcal: 0 }),
+    [dayEntries]
+  );
+  const quality = useMemo(() => foodQualityScore(dayEntries), [dayEntries]);
   // One-tap logging (chantier 9): usual foods, and the day before copied in one go.
   const usualFoods = useMemo(() => frequentFoods(nutritionLogs, 8), [nutritionLogs]);
   const prevDay = (() => { const d = new Date(`${logDate}T12:00:00`); d.setDate(d.getDate() - 1); return todayKey(d); })();
@@ -93,11 +99,11 @@ export default function NutritionTracker({ pendingPrompt }) {
   const activePlan = getActiveNutritionPlan();
   const planDirty = activePlan && healthProfile.lastRecomputedAt && healthProfile.lastRecomputedAt > activePlan.generatedAt;
   const microRDA = useMemo(() => getMicronutrientRDA(gender, healthProfile.lifeStage, !!healthProfile.breastfeeding), [gender, healthProfile.lifeStage, healthProfile.breastfeeding]);
-  const microTotals = useMemo(() => sumMicros(entries, microRDA), [entries, microRDA]);
+  const microTotals = useMemo(() => sumMicros(dayEntries, microRDA), [dayEntries, microRDA]);
   // Prefer the generated plan's real TDEE-based targets over the rough
-  // protein-ratio heuristic below, when one exists.
+  // protein-ratio heuristic below, while letting the user's proteinTargetG override stay live.
   const targets = activePlan
-    ? { protein: activePlan.targetMacros.proteinG, carbs: activePlan.targetMacros.carbsG, fat: activePlan.targetMacros.fatG, kcal: activePlan.targetKcal }
+    ? { protein: proteinTargetG || activePlan.targetMacros.proteinG, carbs: activePlan.targetMacros.carbsG, fat: activePlan.targetMacros.fatG, kcal: activePlan.targetKcal }
     : macroTargets(proteinTargetG);
 
   // Iron needs are higher during menstruation (blood loss) — the RDA table
@@ -168,8 +174,8 @@ export default function NutritionTracker({ pendingPrompt }) {
   };
 
   const saveTemplate = () => {
-    if (!templateName.trim() || !entries.length) return;
-    saveMealTemplate(templateName.trim(), entries.map((e) => ({ name: e.name, amount: e.amount, unit: e.unit })));
+    if (!templateName.trim() || !dayEntries.length) return;
+    saveMealTemplate(templateName.trim(), dayEntries.map((e) => ({ name: e.name, amount: e.amount, unit: e.unit })));
     setTemplateName('');
   };
 
@@ -210,7 +216,7 @@ export default function NutritionTracker({ pendingPrompt }) {
       {!profileComplete && (
         <div className="flex items-center gap-2 text-sm text-warning bg-warning/10 border border-warning/30 rounded-lg px-4 py-3">
           <AlertTriangle size={14} className="shrink-0" />
-          Complète ton profil (genre, taille, année de naissance) dans <a href="/settings" className="underline font-medium">Réglages</a> pour générer un plan nutritionnel.
+          Complète ton profil (genre, taille, année de naissance) dans <Link to="/settings" className="underline font-medium">Réglages</Link> pour générer un plan nutritionnel.
         </div>
       )}
 
@@ -496,7 +502,7 @@ export default function NutritionTracker({ pendingPrompt }) {
         ) : (
           <EmptyState>{isLogToday ? 'Aucun repas enregistré aujourd’hui.' : 'Aucun repas enregistré ce jour-là.'}</EmptyState>
         )}
-        {entries.length > 0 && (
+        {dayEntries.length > 0 && (
           <div className="flex gap-2 mt-3">
             <Input value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="Nom du modèle (ex. Petit-déjeuner habituel)" />
             <Button variant="secondary" onClick={saveTemplate}><span className="flex items-center gap-2"><Plus size={14} /> Enregistrer comme modèle</span></Button>

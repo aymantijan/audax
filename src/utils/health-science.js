@@ -226,21 +226,35 @@ export function pearsonCorrelation(pairs) {
 }
 
 // ---- Sleep timing optimization ----
-// Among the user's own highest-quality nights (score >= 8), find the most
-// common bedtime/wake-time hour — a personalized "best window" instead of a
-// generic recommendation, since chronotype varies person to person.
+// Among the user's own highest-quality nights (score >= 8), find the median
+// bedtime/wake-time (rounded to 15 min) — a personalized "best window" instead
+// of a generic recommendation, preserving half-hour wake anchors (e.g. 07:30)
+// and handling midnight wrap-around cleanly.
+const timeToMin = (hhmm) => {
+  if (!hhmm) return null;
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return Number.isFinite(h) ? h * 60 + (m || 0) : null;
+};
+const minToHHMM = (mins) => {
+  const norm = ((Math.round(mins) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`;
+};
+const medianMin = (arr) => {
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const raw = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Math.round(raw / 15) * 15;
+};
+
 export function bestSleepWindow(energyLogs) {
   const good = energyLogs.filter((l) => (l.sleepData?.sleepQualityScore ?? 0) >= 8 && l.sleepData?.sleepStartTime && l.sleepData?.wakeTime);
   if (good.length < 3) return null;
-  const mode = (arr) => {
-    const counts = {};
-    for (const v of arr) counts[v] = (counts[v] || 0) + 1;
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
-  };
-  const bedHours = good.map((l) => l.sleepData.sleepStartTime.slice(0, 2) + ':00');
-  const wakeHours = good.map((l) => l.sleepData.wakeTime.slice(0, 2) + ':00');
+  // Shift post-midnight bedtimes (<12:00) by +24h so 23:30 and 00:15 average cleanly.
+  const bedMins = good.map((l) => timeToMin(l.sleepData.sleepStartTime)).filter((v) => v != null).map((m) => (m < 12 * 60 ? m + 1440 : m));
+  const wakeMins = good.map((l) => timeToMin(l.sleepData.wakeTime)).filter((v) => v != null);
+  if (!bedMins.length || !wakeMins.length) return null;
   const avgQuality = r1(good.reduce((a, l) => a + l.sleepData.sleepQualityScore, 0) / good.length);
-  return { bedtime: mode(bedHours), wakeTime: mode(wakeHours), sampleSize: good.length, avgQuality };
+  return { bedtime: minToHHMM(medianMin(bedMins)), wakeTime: minToHHMM(medianMin(wakeMins)), sampleSize: good.length, avgQuality };
 }
 
 // ---- Training-load-aware sleep target ----
@@ -251,89 +265,103 @@ export function bestSleepWindow(energyLogs) {
 // materially higher injury risk. This isn't a fixed "athlete" vs "everyone
 // else" split though: what counts as a demanding day is relative to what a
 // given person normally does, so the target below compares TODAY's training
-// load to that same person's own trailing 14-day average rather than to an
-// absolute number.
+// load AND residual recovery load from the trailing 3 days (24-72h) to that
+// same person's own trailing 14-day average rather than to an absolute number.
 const CARDIO_ZONE_LOAD_MULT = { zone1: 0.5, zone2: 0.7, zone3: 1, zone4: 1.3, zone5: 1.6, hiit: 1.5, liss: 0.6 };
 
-// A single day's training load — RPE-weighted volume for gym work (a set at
-// RPE 9 counts for more than the same reps×weight logged at RPE 5) plus
-// zone-weighted cardio minutes. Deliberately unitless: never compared to an
-// absolute scale, only ever to this same person's own recent days below.
+// A single day's training load — RPE-weighted volume for gym work (including
+// bodyweight sets), zone-weighted cardio minutes, and sport sessions.
+// Deliberately unitless: only compared to this same person's own recent days.
 export function computeDailyTrainingLoad(workouts, dateKey) {
   const dayWorkouts = workouts.filter((w) => w.date === dateKey);
   let gymLoad = 0;
   for (const w of dayWorkouts) {
     if (w.type !== 'strength' || !w.sets) continue;
     for (const s of w.sets) {
-      const vol = (Number(s.reps) || 0) * (Number(s.weight) || 0);
+      const reps = Number(s.reps) || 0;
+      const weight = Number(s.weight) || 0;
+      // Bodyweight sets (weight === 0, reps > 0) use a 40kg proxy so calisthenics still register load.
+      const vol = weight > 0 ? reps * weight : reps * 40;
       const rpeMult = s.rpe ? Number(s.rpe) / 7 : 1; // 7 treated as a "normal effort" reference point
       gymLoad += vol * rpeMult;
     }
   }
   let cardioLoad = 0;
   for (const w of dayWorkouts) {
-    if (w.type !== 'cardio') continue;
-    cardioLoad += (w.durationMin || 0) * (CARDIO_ZONE_LOAD_MULT[w.sessionType] ?? 1);
+    if (w.type === 'cardio') {
+      cardioLoad += (Number(w.durationMin) || 0) * (CARDIO_ZONE_LOAD_MULT[w.sessionType] ?? 1);
+    } else if (w.type === 'sport') {
+      const rpeMult = w.avgRpe ? Number(w.avgRpe) / 7 : 0.9;
+      cardioLoad += (Number(w.durationMin) || 0) * rpeMult;
+    }
   }
   return gymLoad / 10 + cardioLoad; // gym volume runs an order of magnitude above cardio minutes — this brings the two onto a comparable scale
 }
 
-// Tonight's sleep-duration target, informed by how hard TODAY was relative
-// to this person's own recent training. Extension toward the athlete range
-// is framed as the research suggests it should be used: an earlier bedtime
-// rather than a later wake time (large wake-time shifts disrupt circadian
-// regularity per the NSF's 2023 sleep-regularity consensus statement more
-// than an earlier bedtime does) — bedtimeSuggestion below is computed that
-// way when a known wake-time anchor is available.
-//
-// `programFloor` (optional {min,max}, from the active curated program's
-// sleepFloor — see programme-extreme.js) guards against a real blind spot in
-// the relative-to-self comparison above: someone training a genuinely
-// demanding program EVERY day drags their own 14-day average up with it, so
-// yesterday's brutal session reads as merely "normal" relative to an
-// already-extreme baseline and never gets flagged as needing more sleep —
-// exactly backwards from what the athlete-sleep literature says (that
-// baseline itself should sit higher, not just its spikes). When set, it's
-// applied as a floor the tier-based range can never fall below, and only
-// narrows upward (toward 9-10h) on days that are hard even by that
-// demanding program's own standard — never a reason to sleep LESS.
-export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFloor) {
+// Tonight's sleep-duration target, informed by TODAY's load, residual recovery
+// fatigue from the last 3 days (24–72h), and recent sleep debt. Extension toward
+// the athlete range is framed as an earlier bedtime rather than a later wake
+// time (NSF 2023 sleep-regularity consensus).
+export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFloor, { recentEnergyLogs = [] } = {}) {
   const today = computeDailyTrainingLoad(workouts, dateKey);
   const history = [];
-  const d = new Date(dateKey + 'T00:00:00');
+  const d = new Date(dateKey + 'T12:00:00');
   for (let i = 1; i <= 14; i++) {
     const prev = new Date(d);
     prev.setDate(prev.getDate() - i);
-    // Local-date formatting, NOT toISOString() — that converts to UTC, which
-    // silently shifts every date back a day (and drops a real day of
-    // history) for anyone west of UTC. Matches todayKey()'s own convention.
+    // Local-date formatting, NOT toISOString() — avoids UTC date shift.
     const key = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
     history.push(computeDailyTrainingLoad(workouts, key));
   }
   const sampled = history.filter((v) => v > 0);
   const avg = sampled.length ? sampled.reduce((a, v) => a + v, 0) / sampled.length : 0;
 
+  // Residual fatigue from the trailing 3 days (yesterday, -2d, -3d):
+  // muscle/CNS recovery spans 24–72h, so a rest day right after training
+  // still warrants more sleep than a fully detrained rest day.
+  const last3 = history.slice(0, 3);
+  const recentTrainingDays = last3.filter((v) => v > 0).length;
+  const residualLoad = (last3[0] || 0) * 0.65 + (last3[1] || 0) * 0.4 + (last3[2] || 0) * 0.25;
+  const effectiveToday = today > 0 ? today + (last3[0] || 0) * 0.25 + (last3[1] || 0) * 0.1 : 0;
+
   let tier, targetMin, targetMax;
   if (today === 0) {
-    tier = 'rest'; targetMin = 7; targetMax = 8;
+    if (recentTrainingDays === 0) {
+      tier = 'rest'; targetMin = 7; targetMax = 8;
+    } else if (recentTrainingDays >= 3 || (avg > 0 && last3[0] >= avg * 1.25)) {
+      tier = 'recovery'; targetMin = 8.5; targetMax = 9.5;
+    } else if (recentTrainingDays >= 2 || (avg > 0 && residualLoad >= avg * 0.7)) {
+      tier = 'recovery'; targetMin = 8; targetMax = 9;
+    } else {
+      tier = 'recovery'; targetMin = 7.5; targetMax = 8.5;
+    }
   } else if (sampled.length < 3) {
-    // Not enough of this person's own history yet to say today was
-    // unusually big — stick to the general-adult range rather than overclaim.
-    tier = 'normal'; targetMin = 7; targetMax = 9;
-  } else if (today >= avg * 1.4) {
+    tier = 'normal'; targetMin = 7.5; targetMax = 9;
+  } else if (effectiveToday >= avg * 1.4) {
     tier = 'high'; targetMin = 9; targetMax = 10;
-  } else if (today >= avg * 0.7) {
-    tier = 'normal'; targetMin = 7; targetMax = 9;
+  } else if (effectiveToday >= avg * 0.7) {
+    tier = 'normal'; targetMin = 7.5; targetMax = 9;
   } else {
-    tier = 'light'; targetMin = 7; targetMax = 8;
+    tier = 'light'; targetMin = 7; targetMax = 8.5;
+  }
+
+  // Recent sleep debt: if the last 3 logged nights averaged under 7h, bump target by +0.5h (capped at 10h).
+  let sleepDebtApplied = false;
+  const recentNights = [...(recentEnergyLogs || [])]
+    .filter((l) => l.date <= dateKey && l.sleepData?.sleepHours > 0)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 3);
+  if (recentNights.length >= 2) {
+    const avgRecentSleep = recentNights.reduce((a, l) => a + Number(l.sleepData.sleepHours), 0) / recentNights.length;
+    if (avgRecentSleep < 7) {
+      targetMin = Math.min(9.5, targetMin + 0.5);
+      targetMax = Math.min(10, targetMax + 0.5);
+      sleepDebtApplied = true;
+    }
   }
 
   let floorApplied = false;
   if (programFloor) {
-    // A rest day gets a softened floor (1h below the program's full floor) —
-    // no training happened today, so the full "even normal days are
-    // elevated" logic doesn't apply, but the surrounding demanding days
-    // still warrant more recovery than a fully sedentary person's 7-8h.
     const floorMin = tier === 'rest' ? Math.max(7, programFloor.min - 1) : programFloor.min;
     const floorMax = tier === 'rest' ? Math.max(8, programFloor.max - 1) : programFloor.max;
     if (floorMin > targetMin || floorMax > targetMax) floorApplied = true;
@@ -343,13 +371,17 @@ export function getSleepLoadTarget(workouts, dateKey, wakeTimeAnchor, programFlo
 
   let bedtimeSuggestion = null;
   if (wakeTimeAnchor) {
-    const [h, m] = wakeTimeAnchor.split(':').map(Number);
-    const wakeMin = h * 60 + m;
-    const bedMin = ((wakeMin - targetMax * 60) % 1440 + 1440) % 1440;
-    bedtimeSuggestion = `${String(Math.floor(bedMin / 60)).padStart(2, '0')}:${String(bedMin % 60).padStart(2, '0')}`;
+    const wakeMin = timeToMin(wakeTimeAnchor);
+    if (wakeMin != null) {
+      bedtimeSuggestion = minToHHMM(wakeMin - Math.round(targetMax * 60));
+    }
   }
 
-  return { tier, targetMin, targetMax, todayLoad: r1(today), avgLoad: r1(avg), bedtimeSuggestion, floorApplied };
+  return {
+    tier, targetMin, targetMax,
+    todayLoad: r1(today), avgLoad: r1(avg), residualLoad: r1(residualLoad), recentTrainingDays,
+    bedtimeSuggestion, floorApplied, sleepDebtApplied,
+  };
 }
 
 // ---- Menstrual cycle phase (optional tracker) ----
